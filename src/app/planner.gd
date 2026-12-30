@@ -8,9 +8,13 @@ const Executor = preload("res://src/sim/executor.gd")
 
 var mission
 var actions: Array = []
+var intel_left := 0
+var revealed := {}   # item id -> true
+
 
 func _init(m) -> void:
 	mission = m
+	intel_left = int(m.data.get("intel", {}).get("points", 0))
 
 ## Try to append; returns "" on success, otherwise a human-readable reason (plan unchanged).
 func try_append(action: Dictionary) -> String:
@@ -68,3 +72,54 @@ static func describe(a: Dictionary) -> String:
 		"throw": return "Throw noisemaker at (%d, %d)" % [a["cell"][0], a["cell"][1]]
 		"exit": return "Exit"
 	return str(a)
+
+# ---------- intelligence (GDD §9) ----------
+## Intel gates only what the PLANNER shows. The simulation always uses the true rules, and playback shows everything.
+## Every hidden fact is discoverable (each item names a target and a cost); items the budget cannot afford stay "unknown".
+func intel_items() -> Array:
+	return mission.data.get("intel", {}).get("items", [])
+
+func has_intel() -> bool:
+	return not intel_items().is_empty()
+
+func _item(id: String) -> Variant:
+	for it in intel_items():
+		if it["id"] == id:
+			return it
+	return null
+
+## "" on success, otherwise why not (no points are spent on failure).
+func try_reveal(item_id: String) -> String:
+	var it: Variant = _item(item_id)
+	if it == null:
+		return "Unknown intelligence item."
+	if revealed.has(item_id):
+		return "Already investigated."
+	if int(it["cost"]) > intel_left:
+		return "Not enough intelligence points (need %d, have %d)." % [it["cost"], intel_left]
+	intel_left -= int(it["cost"])
+	revealed[item_id] = true
+	return ""
+
+## True if the planner may show this watcher's patrol / sweep. Watchers with no intel item are always known.
+func is_known(watcher_id: String) -> bool:
+	var governed := false
+	for it in intel_items():
+		if it["target"] == watcher_id:
+			governed = true
+			if revealed.has(it["id"]):
+				return true
+	return not governed
+
+## Planning-phase view of a Preview snapshot: unknown watchers show only their tick-0 position, flagged unknown.
+func filter_view(snap: Dictionary) -> Dictionary:
+	var out := snap.duplicate(true)
+	for key in ["guards", "cameras"]:
+		var keep := []
+		for w in out[key]:
+			var known := is_known(w["id"])
+			w["known"] = known
+			if known or int(out["tick"]) == 0:
+				keep.append(w)
+		out[key] = keep
+	return out

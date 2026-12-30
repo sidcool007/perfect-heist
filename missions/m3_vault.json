@@ -451,5 +451,28 @@
   "suspicion_threshold": 3
  },
  "unseen_fastest": 75,
- "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase."
+ "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase. You have 2 intelligence points for 3 unknowns: choose what to learn.",
+ "intel": {
+  "points": 2,
+  "items": [
+   {
+    "id": "i_g1",
+    "target": "g1",
+    "cost": 1,
+    "label": "Lobby guard patrol"
+   },
+   {
+    "id": "i_g2",
+    "target": "g2",
+    "cost": 1,
+    "label": "Vault guard patrol"
+   },
+   {
+    "id": "i_c1",
+    "target": "c1",
+    "cost": 1,
+    "label": "Camera sweep"
+   }
+  ]
+ }
 }

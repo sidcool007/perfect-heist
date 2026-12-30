@@ -455,5 +455,22 @@
   "suspicion_threshold": 3
  },
  "unseen_fastest": 44,
- "hint": "Grab the keycard (KEY) to open the locked red door. The camera sweeps the office: disable it at its panel (P), or slip through while it looks at the wall."
+ "hint": "Grab the keycard (KEY) to open the locked red door. The camera sweeps the office: disable it at its panel (P), or slip through while it looks at the wall. You have 1 intelligence point: investigate the guard or the camera; the other stays a mystery until you run the plan.",
+ "intel": {
+  "points": 1,
+  "items": [
+   {
+    "id": "i_g1",
+    "target": "g1",
+    "cost": 1,
+    "label": "Corridor guard patrol"
+   },
+   {
+    "id": "i_c1",
+    "target": "c1",
+    "cost": 1,
+    "label": "Office camera sweep"
+   }
+  ]
+ }
 }

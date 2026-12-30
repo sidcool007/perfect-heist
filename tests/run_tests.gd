@@ -44,6 +44,7 @@ func _run() -> void:
 	test_determinism_and_replay()
 	test_guard_states()
 	test_noisemaker()
+	test_intel()
 	test_stars()
 	test_save()
 	test_cameras_doors_keys()
@@ -333,6 +334,16 @@ func test_app_layer() -> void:
 		main.planner.try_append(a)
 	main._execute(); main._advance_to(100000.0)
 	check(main.message.text == "MISSION FAILED" and main.detail.text.contains("First critical mistake"), "UI shows failure debrief")
+	# Intel flow in the real UI.
+	main.load_mission("m3_vault")
+	check(main.intel_row.visible and main.planner.intel_left == 2, "UI shows intel row with budget")
+	main.tick_slider.value = 8
+	check(main.board.view["guards"].is_empty(), "UI hides unknown guards when scrubbing")
+	main.intel_pick.select(0)
+	main._investigate()
+	check(main.planner.intel_left == 1 and main.board.view["guards"].size() == 1, "UI investigate reveals the guard")
+	main.load_mission("m4_loading_dock")
+	check(not main.intel_row.visible, "intel row hidden in missions without intel")
 	# Campaign flow: locks, stars persisted, unlocking.
 	main.queue_free()
 	var m2 = load("res://src/ui/main.tscn").instantiate()
@@ -487,3 +498,48 @@ func test_save() -> void:
 	check(Sfx.sound_for("detected") == "detected" and Sfx.sound_for("exited") == "success" and Sfx.sound_for("nope") == "", "event -> sound mapping")
 	var b := Sfx.bank()
 	check(b["success"].data.size() > 1000 and b["detected"] is AudioStreamWAV, "procedural sounds generated")
+
+func test_intel() -> void:
+	print("intelligence")
+	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+		var m = Mission.load_file("res://missions/%s.json" % id)
+		var intel: Dictionary = m.data.get("intel", {})
+		var ids := []
+		for g in m.data.get("guards", []):
+			ids.append(g["id"])
+		for c in m.data.get("cameras", []):
+			ids.append(c["id"])
+		var cheapest := {}
+		for it in intel.get("items", []):
+			check(ids.has(it["target"]), "%s: intel item %s targets an existing guard/camera" % [id, it["id"]])
+			check(int(it["cost"]) >= 1 and it["label"] != "", "%s: intel item %s has cost and label" % [id, it["id"]])
+			cheapest[it["target"]] = mini(int(cheapest.get(it["target"], 99)), int(it["cost"]))
+		for t in cheapest:
+			check(int(cheapest[t]) <= int(intel["points"]), "%s: hidden %s is discoverable within the budget (never hide a rule with no way to find it)" % [id, t])
+		if not intel.is_empty():
+			var total := 0
+			for it in intel["items"]:
+				total += int(it["cost"])
+			check(total > int(intel["points"]), "%s: budget forces a trade-off (cannot learn everything)" % id)
+	var m3 = Mission.load_file("res://missions/m3_vault.json")
+	var pl = Planner.new(m3)
+	check(pl.intel_left == 2 and pl.has_intel(), "planner starts with the mission's points")
+	check(not pl.is_known("g1") and not pl.is_known("c1"), "governed watchers start unknown")
+	var t0 := pl.filter_view(Preview.snapshot(m3, 0))
+	var t9 := pl.filter_view(Preview.snapshot(m3, 9))
+	check(t0["guards"].size() == 2 and t0["guards"][0]["known"] == false, "tick 0 shows unknown guards as markers")
+	check(t9["guards"].is_empty() and t9["cameras"].is_empty(), "later ticks hide unknown watchers entirely")
+	check(pl.try_reveal("i_g1") == "" and pl.intel_left == 1 and pl.is_known("g1") and not pl.is_known("g2"), "revealing spends points and only reveals its target")
+	check(pl.try_reveal("i_g1") != "" and pl.intel_left == 1, "cannot re-buy an item (no points spent)")
+	check(pl.try_reveal("nope") != "", "unknown item rejected")
+	check(pl.try_reveal("i_c1") == "" and pl.intel_left == 0, "second reveal uses the last point")
+	check(pl.try_reveal("i_g2") != "" and not pl.is_known("g2"), "cannot overspend; item stays unknown")
+	var t9b := pl.filter_view(Preview.snapshot(m3, 9))
+	check(t9b["guards"].size() == 1 and t9b["guards"][0]["id"] == "g1" and t9b["cameras"].size() == 1, "revealed watchers are visible at any tick")
+	# Intel is presentation only: the simulation result is identical with or without any reveals.
+	var before := Executor.run(m3, Plan.from_array(m3.data["reference_solutions"][0]["actions"]))
+	var after := Executor.run(m3, Plan.from_array(m3.data["reference_solutions"][0]["actions"]))
+	check(str(before["trace"]) == str(after["trace"]) and not before["trace"][5]["guards"].is_empty(), "execution is unaffected by intel and always shows everything")
+	var m4 = Mission.load_file("res://missions/m4_loading_dock.json")
+	var p4 = Planner.new(m4)
+	check(not p4.has_intel() and p4.is_known("g1") and p4.filter_view(Preview.snapshot(m4, 7))["guards"].size() == 1, "missions without intel show everything")

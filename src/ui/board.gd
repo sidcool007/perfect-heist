@@ -75,9 +75,10 @@ func _draw() -> void:
 			draw_rect(r, C_GRID, false, 1.0)
 	# vision overlays (under icons). Hatch lines make coverage readable without relying on colour alone.
 	for gd in view.get("guards", []):
-		_draw_vision(gd, _range_of(gd["id"]), C_VISION)
+		if gd.get("known", true):
+			_draw_vision(gd, _range_of(gd["id"]), C_VISION)
 	for cd in view.get("cameras", []):
-		if not cd["disabled"]:
+		if not cd["disabled"] and cd.get("known", true):
 			_draw_vision(cd, _range_of(cd["id"]), C_CAMVIS)
 	# special tiles
 	for y in g.height:
@@ -111,12 +112,19 @@ func _draw() -> void:
 		var cc: Vector2i = cd["pos"]
 		var col := Color("777777") if cd["disabled"] else C_CAM
 		draw_rect(_rect(cc).grow(-cell_px * 0.1), col)
+		if not cd.get("known", true):
+			_label(cc, "?", Color.BLACK)
+			continue
 		if not cd["disabled"]:
 			draw_line(_center(cc), _center(cc) + Vector2(cd["facing"]) * cell_px * 0.9, Color.WHITE, 3.0)
 		_label(cc, "C", Color.BLACK)
 		_draw_meter(cc, cd["suspicion"])
 	# guards
 	for gd in view.get("guards", []):
+		if not gd.get("known", true):   # unknown: marker only, no facing, no patrol, no vision (spend intel to learn it)
+			draw_arc(_center(gd["pos"]), cell_px * 0.34, 0, TAU, 20, C_GUARD, 2.0)
+			_label(gd["pos"], "?", C_GUARD)
+			continue
 		_draw_actor(gd["pos"], gd["facing"], C_GUARD, true)
 		_draw_meter(gd["pos"], gd["suspicion"])
 		var st: String = gd.get("state", "PATROL")

@@ -44,6 +44,9 @@ var plan_box: Control
 var run_box: Control
 var result_box: Control
 var cam_pick: OptionButton
+var intel_row: Control
+var intel_label: Label
+var intel_pick: OptionButton
 var next_btn: Button
 var scale_slider: HSlider
 var sound_check: CheckBox
@@ -127,10 +130,14 @@ func _build_game() -> void:
 	board.custom_minimum_size = Vector2(560, 360)
 	board.cell_clicked.connect(_on_cell_clicked)
 	game.add_child(board)
-	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(440, 0)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(450, 0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	game.add_child(scroll)
+	var side := VBoxContainer.new()   # scrolls vertically so nothing is unreachable on short screens
+	side.custom_minimum_size = Vector2(430, 0)
 	side.add_theme_constant_override("separation", 6)
-	game.add_child(side)
+	scroll.add_child(side)
 
 	var top := HBoxContainer.new()
 	side.add_child(top)
@@ -140,6 +147,8 @@ func _build_game() -> void:
 	briefing = RichTextLabel.new()
 	briefing.fit_content = true
 	briefing.bbcode_enabled = true
+	briefing.add_theme_font_size_override("normal_font_size", 15)
+	briefing.add_theme_font_size_override("bold_font_size", 15)
 	side.add_child(briefing)
 
 	plan_box = VBoxContainer.new()
@@ -157,6 +166,15 @@ func _build_game() -> void:
 	scrub.add_child(tick_slider)
 	tick_label = _label("0")
 	scrub.add_child(tick_label)
+	intel_row = HBoxContainer.new()
+	plan_box.add_child(intel_row)
+	intel_label = _label("")
+	intel_row.add_child(intel_label)
+	intel_pick = OptionButton.new()
+	intel_pick.custom_minimum_size = Vector2(0, BTN_H)
+	intel_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	intel_row.add_child(intel_pick)
+	intel_row.add_child(_btn("Investigate", _investigate))
 	var row1 := HBoxContainer.new()
 	plan_box.add_child(row1)
 	row1.add_child(_btn("Wait 1", func(): _add({"type": "wait", "ticks": 1})))
@@ -180,8 +198,7 @@ func _build_game() -> void:
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row3.add_child(go)
 	plan_list = ItemList.new()
-	plan_list.custom_minimum_size = Vector2(0, 120)
-	plan_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plan_list.custom_minimum_size = Vector2(0, 130)
 	plan_box.add_child(plan_list)
 
 	run_box = HBoxContainer.new()
@@ -211,8 +228,8 @@ func _build_game() -> void:
 	message = msg   # in-game message line (the menu keeps its own via _menu_message)
 	detail = RichTextLabel.new()
 	detail.bbcode_enabled = true
-	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail.custom_minimum_size = Vector2(0, 150)
+	detail.fit_content = true
+	detail.custom_minimum_size = Vector2(0, 60)
 	side.add_child(detail)
 
 # Plain ASCII on purpose: the bundled font has no star/check glyphs and phones' fallback fonts vary.
@@ -303,7 +320,27 @@ func _edit_plan() -> void:
 	detail.text = ""
 	message.text = "Plan phase. Drag the slider to study patrols, then tap the map to route."
 	tick_slider.value = 0
+	_refresh_intel()
 	_refresh_plan()
+
+func _refresh_intel() -> void:
+	intel_row.visible = planner.has_intel()
+	if not planner.has_intel():
+		return
+	intel_label.text = "Intel %d:" % planner.intel_left
+	intel_pick.clear()
+	for it in planner.intel_items():
+		var tag := " (done)" if planner.revealed.has(it["id"]) else " (%d pt)" % it["cost"]
+		intel_pick.add_item(it["label"] + tag)
+		intel_pick.set_item_metadata(intel_pick.item_count - 1, it["id"])
+
+func _investigate() -> void:
+	if mode != Mode.PLAN or intel_pick.item_count == 0:
+		return
+	var err: String = planner.try_reveal(str(intel_pick.get_item_metadata(intel_pick.selected)))
+	message.text = err if err != "" else "Intelligence gathered. Scrub the slider to see it."
+	_refresh_intel()
+	_refresh_preview()
 
 func _begin_throw() -> void:
 	if mission.noisemakers <= 0:
@@ -357,7 +394,7 @@ func _refresh_preview() -> void:
 		return
 	var t := int(tick_slider.value)
 	tick_label.text = str(t)
-	var snap: Dictionary = Preview.snapshot(mission, t)
+	var snap: Dictionary = planner.filter_view(Preview.snapshot(mission, t))
 	snap["player"] = planner.virtual_pos()
 	board.view = snap
 	board.queue_redraw()
