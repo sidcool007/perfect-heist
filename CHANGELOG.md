@@ -1,5 +1,14 @@
 # Changelog — Perfect Heist
 
+## 0.7.0 — Mobile-first UI
+- The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar
+  (72 px targets, 26 px text, big slider grabber), modal sheets (briefing, steps, intel, debrief, settings), toast messages that
+  auto-dismiss, safe-area insets, opaque sheets.
+- Android lifecycle: back button (sheet -> menu -> quit), save on pause/focus-out/close, per-mission plan drafts restored after the
+  app is killed; stale or illegal drafts are discarded. Steps sheet can remove a step (refused if later steps depend on it).
+- Checked at 1280x720, 2400x1080 (20:9), 1600x1200 (4:3) and 960x540 renders. Bugs found by looking: transparent sheets, toast off
+  the right edge on narrow screens, toast covering the map. 309 checks.
+
 ## 0.5.1 — Android
 - Export preset (arm64, landscape sensor rotation, GL Compatibility renderer, no permissions beyond the debug template's),
   original generated app icon, `tools/android/` scripts (SDK-less signer shim, templates, build). APK builds, verifies (v2) and

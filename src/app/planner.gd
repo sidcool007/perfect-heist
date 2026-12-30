@@ -37,6 +37,41 @@ func undo() -> void:
 func clear() -> void:
 	actions.clear()
 
+## Remove one step. Later steps may depend on it (position, key), so the shortened plan is re-validated and the removal is
+## refused (plan unchanged) if it would leave an illegal step. Returns "" on success.
+func try_remove(index: int) -> String:
+	if index < 0 or index >= actions.size():
+		return "No such step."
+	var candidate := actions.duplicate(true)
+	candidate.remove_at(index)
+	var errs := PlanValidator.validate(mission, Plan.from_array(candidate)).filter(func(e): return not e.contains("no termination") and not e.contains("Plan is empty"))
+	if not errs.is_empty():
+		return "Later steps depend on this one. Undo from the end instead."
+	actions = candidate
+	return ""
+
+## Draft persistence (a phone app can be killed in the background at any time).
+func to_draft() -> Dictionary:
+	return {"actions": actions.duplicate(true), "revealed": revealed.keys(), "intel_left": intel_left}
+
+## Restores a draft only if it is still legal under the current mission data; returns true if restored.
+func restore_draft(d: Dictionary) -> bool:
+	if not (d.get("actions") is Array):
+		return false
+	var errs := PlanValidator.validate(mission, Plan.from_array(d["actions"])).filter(func(e): return not e.contains("no termination") and not e.contains("Plan is empty"))
+	if not errs.is_empty():
+		return false
+	actions = d["actions"].duplicate(true)
+	revealed = {}
+	for id in d.get("revealed", []):
+		if _item(str(id)) != null:
+			revealed[str(id)] = true
+	var spent := 0
+	for id in revealed:
+		spent += int(_item(id)["cost"])
+	intel_left = maxi(0, int(mission.data.get("intel", {}).get("points", 0)) - spent)
+	return true
+
 func is_complete() -> bool:
 	return PlanValidator.validate(mission, Plan.from_array(actions)).is_empty()
 

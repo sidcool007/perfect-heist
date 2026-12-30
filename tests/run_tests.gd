@@ -19,6 +19,7 @@ const Preview = preload("res://src/app/preview.gd")
 
 var passed := 0
 var app_layer_done := false
+var mobile_done := false
 var failed := 0
 
 func check(cond: bool, name: String) -> void:
@@ -50,6 +51,8 @@ func _run() -> void:
 	test_cameras_doors_keys()
 	test_missions()
 	await test_app_layer()
+	await test_mobile()
+	check(mobile_done, "async mobile tests ran to completion")
 	check(app_layer_done, "async UI tests ran to completion (a script error inside them would leave this false)")
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -543,3 +546,117 @@ func test_intel() -> void:
 	var m4 = Mission.load_file("res://missions/m4_loading_dock.json")
 	var p4 = Planner.new(m4)
 	check(not p4.has_intel() and p4.is_known("g1") and p4.filter_view(Preview.snapshot(m4, 7))["guards"].size() == 1, "missions without intel show everything")
+
+func _fresh_main(path: String):
+	var m = load("res://src/ui/main.tscn").instantiate()
+	m.save_path = path
+	root.add_child(m)
+	return m
+
+func _rm_save(path: String) -> void:
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+
+func test_mobile() -> void:
+	print("mobile behaviour")
+	# --- planner: step removal and drafts
+	var m2 = Mission.load_file("res://missions/m2_back_office.json")
+	var pl = Planner.new(m2)
+	for a in [{"type": "move_to", "cell": [7, 1]}, {"type": "pickup"}, {"type": "move_to", "cell": [16, 3]}, {"type": "acquire"}]:
+		check(pl.try_append(a) == "", "setup step accepted")
+	check(pl.try_remove(1) != "" and pl.actions.size() == 4, "removing the keycard pickup is refused (later steps depend on it), plan unchanged")
+	check(pl.try_remove(99) != "", "removing a missing step is refused")
+	pl.try_append({"type": "wait", "ticks": 2})
+	check(pl.try_remove(4) == "" and pl.actions.size() == 4, "removing an independent step works")
+	var draft := pl.to_draft()
+	var pl2 = Planner.new(m2)
+	check(pl2.restore_draft(draft) and pl2.actions == pl.actions, "draft round-trips")
+	check(not Planner.new(m2).restore_draft({"actions": [{"type": "move_to", "cell": [0, 0]}]}), "illegal draft rejected (mission data may have changed)")
+	check(not Planner.new(m2).restore_draft({"nonsense": 1}), "garbage draft rejected")
+	var m3 = Mission.load_file("res://missions/m3_vault.json")
+	var p3 = Planner.new(m3)
+	p3.try_reveal("i_g1")
+	var p3b = Planner.new(m3)
+	check(p3b.restore_draft(p3.to_draft()) and p3b.intel_left == 1 and p3b.is_known("g1"), "draft restores spent intel")
+	# --- save manager drafts
+	var spath := "user://test_drafts_%d.json" % OS.get_process_id()
+	_rm_save(spath)
+	var sm = SaveManager.new(spath)
+	sm.load_data()
+	sm.set_draft("m1", {"actions": [1]})
+	sm.save()
+	var sm2 = SaveManager.new(spath)
+	sm2.load_data()
+	var got: Array = sm2.get_draft("m1").get("actions", [])
+	check(got.size() == 1 and int(got[0]) == 1 and sm2.get_draft("zzz").is_empty(), "drafts persist (JSON numbers come back as floats, so compare numerically) and default to empty")
+	sm2.clear_draft("m1")
+	check(sm2.get_draft("m1").is_empty(), "draft cleared")
+	_rm_save(spath)
+	# --- UI: touch targets, toolbar contents, sheets, lifecycle
+	var path := "user://test_mobile_%d.json" % OS.get_process_id()
+	_rm_save(path)
+	var main = _fresh_main(path)
+	await process_frame
+	main.load_mission("m2_back_office")
+	check(main.sheet_open(), "briefing sheet opens on a new mission")
+	var small := []
+	for b in main.toolbar.get_children():
+		if b is Button and b.custom_minimum_size.y < 64:
+			small.append(b.text)
+	for b in main.top_bar.get_children():
+		if b is Button and b.custom_minimum_size.y < 64:
+			small.append(b.text)
+	check(small.is_empty(), "all toolbar/top-bar buttons are >= 64 logical px tall: %s" % [small])
+	var labels := []
+	for b in main.toolbar.get_children():
+		labels.append(b.text)
+	check(labels.has("Disable cam c1") and labels.has("Intel") and not labels.has("Throw noise"), "toolbar matches mission features (camera + intel, no noisemaker)")
+	main._close_sheet()
+	check(not main.sheet_open(), "sheet closes")
+	main._show_page("steps", "Your plan")
+	main._go_back()
+	check(not main.sheet_open() and main.mode == main.Mode.PLAN, "Android back closes an open sheet first, stays in the mission")
+	main._add({"type": "move_to", "cell": [7, 1]})
+	main._add({"type": "pickup"})
+	check(main.steps_btn.text == "Steps (2)", "steps counter updates")
+	main.board.cell_clicked.emit(Vector2i(0, 0))
+	check(main.message.text != "" and main.planner.actions.size() == 2, "tapping a wall explains why and changes nothing")
+	# background the app: the draft must already be on disk
+	main._notification(MainClass_PAUSED())
+	var disk = SaveManager.new(path)
+	disk.load_data()
+	check(not disk.get_draft("m2_back_office").is_empty() and disk.get_draft("m2_back_office")["actions"].size() == 2, "pausing the app persists the unfinished plan")
+	main._go_back()
+	check(main.mode == main.Mode.MENU, "Android back from a mission returns to the menu")
+	check(main.menu_list.get_node("Mission_m1_gallery") != null, "menu rebuilt")
+	main.queue_free()
+	await process_frame
+	# cold start (process killed): plan comes back
+	var main2 = _fresh_main(path)
+	await process_frame
+	await process_frame
+	main2.load_mission("m2_back_office")
+	check(main2.planner.actions.size() == 2 and not main2.sheet_open(), "restart restores the unfinished plan and skips the briefing")
+	check(main2.message.text.contains("Restored"), "player is told the plan was restored")
+	main2.load_mission("m4_loading_dock")
+	var labels4 := []
+	for b in main2.toolbar.get_children():
+		labels4.append(b.text)
+	check(labels4.has("Throw noise") and not labels4.has("Intel") and not labels4.has("Disable cam c1"), "m4 toolbar: noisemaker only")
+	# finishing a mission clears its draft
+	main2.load_mission("m1_gallery")
+	for a in main2.mission.data["reference_solutions"][0]["actions"]:
+		main2.planner.try_append(a)
+	main2._refresh_plan()
+	main2._execute()
+	main2._advance_to(1.0e9)
+	check(main2.save_mgr.get_draft("m1_gallery").is_empty() and main2.save_mgr.stars("m1_gallery") >= 1, "success records stars and clears the draft")
+	check(main2.sheet_open() and main2.result_btn.visible, "debrief sheet opens automatically and can be reopened")
+	main2._jump_to_event(0) if main2.event_list.item_count > 0 else null
+	check(not main2.sheet_open() or main2.event_list.item_count == 0, "jumping to a key moment closes the sheet to show the board")
+	main2.queue_free()
+	_rm_save(path)
+	mobile_done = true
+
+func MainClass_PAUSED() -> int:
+	return MainLoop.NOTIFICATION_APPLICATION_PAUSED

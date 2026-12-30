@@ -9,13 +9,17 @@ playback and debrief, cameras, doors, keycards, a noisemaker, and four solver-va
 rendered screenshots (`docs/screenshots/`), **not** by human playtesting, so enjoyment/readability are unproven. Not built:
 intelligence points, contingency experiment (M4), audio, campaign/saves, Android export. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-![Campaign](docs/screenshots/0_menu.png)
-![Result and stars](docs/screenshots/5_result.png)
-![Failure debrief](docs/screenshots/6_fail.png)
+![Planning on a phone-sized screen](docs/screenshots/phone_plan.png)
+![Debrief sheet](docs/screenshots/phone_result.png)
+![Campaign](docs/screenshots/phone_menu.png)
 
-## Play
-Open this folder in Godot 4.3 and run. Tap the map to add moves, use the action buttons, drag the slider to study patrols,
-press EXECUTE PLAN.
+## Play (mobile-first, landscape)
+Built for phones: the board fills the screen, actions live in a thumb-reachable bottom toolbar (72 px targets), and briefing /
+plan steps / intel / debrief are full-screen sheets. Drag the slider to study patrols, tap the map to add moves, use the toolbar
+for waits, keycard, camera, noisemaker and intel, then EXECUTE. Landscape is deliberate: the maps are wide, and landscape keeps
+a tap target about 8 mm. Android back button closes a sheet, then leaves the mission, then the app; your unfinished plan is
+saved on every change and when the app is backgrounded, so a killed app resumes where you left off. On desktop the same UI
+works with the mouse.
 
 ## Android APK
 A signed **debug** APK (arm64, landscape, offline: no INTERNET permission) builds with:
@@ -33,7 +37,7 @@ Android SDK, point Godot at it instead and skip the shim (you then get v1-v3 sig
 GODOT=/path/to/godot-4.3 ./run_tests.sh      # or put `godot` on PATH
 ```
 Godot 4.3 headless is all that is needed. `tools/analyze.gd <mission_id>` runs the solver, alternatives and reference plans for a mission (use it to author missions);
-`tools/shot.gd` renders screenshots (needs `xvfb-run` and `--rendering-driver opengl3`).
+`tools/mobile_shot.gd` renders screenshots at any resolution (`xvfb-run godot --path . --rendering-driver opengl3 --resolution 2400x1080 -s res://tools/mobile_shot.gd -- <outdir> <tag>`).
 
 ## Layout
 - `src/sim/` — `map_grid`, `pathfinding`, `vision`, `guard`, `camera`, `mission`, `simulation` (authoritative engine), `plan`,

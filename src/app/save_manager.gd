@@ -12,7 +12,7 @@ func _init(p := "user://perfect_heist_save.json") -> void:
 	data = _fresh()
 
 static func _fresh() -> Dictionary:
-	return {"version": VERSION, "missions": {}, "settings": {"ui_scale": 1.0, "speed": 2.0, "sound": true}}
+	return {"version": VERSION, "missions": {}, "drafts": {}, "settings": {"ui_scale": 1.0, "speed": 2.0, "sound": true}}
 
 ## Returns "" when loaded cleanly, "backup" when recovered from .bak, "fresh" when nothing usable exists.
 func load_data() -> String:
@@ -40,6 +40,8 @@ func _migrate(d: Dictionary) -> Dictionary:
 	var out := _fresh()
 	out["version"] = maxi(int(d["version"]), VERSION)
 	out["missions"] = d["missions"]
+	if d.get("drafts") is Dictionary:
+		out["drafts"] = d["drafts"]
 	var st = d.get("settings", {})
 	if st is Dictionary:
 		out["settings"].merge(st, true)
@@ -81,3 +83,15 @@ func is_unlocked(order: Array, mission_id: String) -> bool:
 
 func reset_progress() -> void:
 	data["missions"] = {}
+	data["drafts"] = {}
+
+## Unfinished plan per mission, so backgrounding/killing the app never loses work.
+func set_draft(mission_id: String, draft: Dictionary) -> void:
+	data["drafts"][mission_id] = draft
+
+func get_draft(mission_id: String) -> Dictionary:
+	var d = data["drafts"].get(mission_id, {})
+	return d if d is Dictionary else {}
+
+func clear_draft(mission_id: String) -> void:
+	data["drafts"].erase(mission_id)

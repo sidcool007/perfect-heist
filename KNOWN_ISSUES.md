@@ -15,7 +15,7 @@
 - Two guards alerting in the same tick: only the first (index order) is reported as the cause; both detection events are logged.
 - `move_to` uses a fixed shortest path; routes needing a specific longer path must be expressed with intermediate waypoints.
 - Replay: execution playback with pause/step/speed exists; no event-by-event jump list or guard-state inspector yet.
-- UI is desktop/landscape mouse-driven; touch ergonomics, portrait layout and Android export are untested. Board is small on wide maps.
+- Landscape only (deliberate: wide maps). Portrait is not supported. Touch sizes follow common guidance but were checked on renders, not fingers; no pinch-zoom, so very wide maps stay small on small phones.
 - Sound is simple procedural tones (no music); no intelligence-points system (equipment is only the noisemaker).
 
 ## Open design decisions
