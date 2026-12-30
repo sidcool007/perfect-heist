@@ -1,5 +1,10 @@
 # Changelog — Perfect Heist
 
+## 0.5.1 — Android
+- Export preset (arm64, landscape sensor rotation, GL Compatibility renderer, no permissions beyond the debug template's),
+  original generated app icon, `tools/android/` scripts (SDK-less signer shim, templates, build). APK builds, verifies (v2) and
+  its exported data boots on desktop. UI text is plain ASCII (the bundled font lacks star/check glyphs). Stretch aspect `expand`.
+
 ## 0.5.0 — Campaign, stars, saves, sound, touch layout
 - Three-star model (`objectives.gd`): extract / never seen / unseen within par. Par = solver's fastest *unseen* plan + 4;
   the solver proves a 2-star route exists in every mission. Speed cannot buy stars (m3's fastest route is seen = 1 star).

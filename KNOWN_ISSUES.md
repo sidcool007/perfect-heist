@@ -2,7 +2,10 @@
 
 ## Not verified (no evidence yet)
 - Planning enjoyment, readability of guard vision, retry motivation: need a UI and human playtests (GDD §23, §24).
-- Android performance/export: nothing built for Android yet.
+- Android: the debug APK has never been installed on a device or emulator (none available in the build environment), so touch
+  behaviour, performance, font rendering and lifecycle (pause/resume) are unverified. The UI maps touch to mouse events.
+- APK signing is v2-only (apksig 2.3.0 from Maven Central cannot do v1 on JDK 17+): needs Android 7.0+. Debug key only; there is
+  no release keystore, no Play Store packaging (AAB), no store listing.
 
 ## Limitations
 - Solver: A* is fast on solvable missions (m3 ~18k states) but proving a non-trivial mission *unsolvable* still means exhausting the space and may hit the state cap (`exhausted` is false then; treat as unknown).

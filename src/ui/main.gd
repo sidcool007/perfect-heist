@@ -215,6 +215,10 @@ func _build_game() -> void:
 	detail.custom_minimum_size = Vector2(0, 150)
 	side.add_child(detail)
 
+# Plain ASCII on purpose: the bundled font has no star/check glyphs and phones' fallback fonts vary.
+static func star_text(n: int) -> String:
+	return "[*]".repeat(n) + "[ ]".repeat(3 - n)
+
 # ---------- menu ----------
 func show_menu(load_state := "") -> void:
 	mode = Mode.MENU
@@ -228,7 +232,7 @@ func show_menu(load_state := "") -> void:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var unlocked: bool = save_mgr.is_unlocked(MISSIONS, id)
 		var st: int = save_mgr.stars(id)
-		var stars_txt := "%s%s" % ["★".repeat(st), "☆".repeat(3 - st)]
+		var stars_txt := star_text(st)
 		var best: int = save_mgr.best_ticks(id)
 		var t := "%d. %s    %s" % [i + 1, m.data["name"], stars_txt] if unlocked else "%d. %s    (locked: finish the previous mission)" % [i + 1, m.data["name"]]
 		if unlocked and best > 0:
@@ -281,7 +285,7 @@ func load_mission(id: String) -> void:
 	board.threshold = mission.suspicion_threshold
 	mission_pick_title.text = "  Mission %d" % (MISSIONS.find(id) + 1)
 	var par := int(mission.data.get("par_ticks", 0))
-	briefing.text = "[b]%s[/b]\n%s\n[color=#9aa]%s[/color]\n[b]★[/b] extract with the target   [b]★★[/b] never be seen   [b]★★★[/b] unseen in %d ticks or fewer" % [
+	briefing.text = "[b]%s[/b]\n%s\n[color=#9aa]%s[/color]\n[b]1 star[/b] extract with the target   [b]2 stars[/b] never be seen   [b]3 stars[/b] unseen in %d ticks or fewer" % [
 		mission.data["name"], mission.data["briefing"], mission.data.get("hint", ""), par]
 	cam_pick.clear()
 	for cd in mission.data.get("cameras", []):
@@ -420,9 +424,9 @@ func _finish() -> void:
 	message.text = "MISSION SUCCESS" if ok else "MISSION FAILED"
 	var t := "[b]%s[/b] in %d ticks\n" % ["Success" if ok else "Failure", result["ticks"]]
 	if ok:
-		t += "[font_size=28]%s%s[/font_size]\n" % ["★".repeat(rating["stars"]), "☆".repeat(3 - rating["stars"])]
+		t += "[font_size=28]%s[/font_size]\n" % star_text(rating["stars"])
 		t += "%s Extracted with the target\n%s Never seen\n%s Unseen within par (%d ticks)\n" % [
-			"✔", "✔" if rating["unseen"] else "✘", "✔" if rating["unseen"] and rating["within_par"] else "✘", rating["par"]]
+			"[OK]", "[OK]" if rating["unseen"] else "[--]", "[OK]" if rating["unseen"] and rating["within_par"] else "[--]", rating["par"]]
 		save_mgr.record(mission.id, rating["stars"], result["ticks"])
 		save_mgr.save()
 	for s in d["succeeded"]:

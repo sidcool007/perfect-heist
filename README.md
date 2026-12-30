@@ -17,6 +17,17 @@ intelligence points, contingency experiment (M4), audio, campaign/saves, Android
 Open this folder in Godot 4.3 and run. Tap the map to add moves, use the action buttons, drag the slider to study patrols,
 press EXECUTE PLAN.
 
+## Android APK
+A signed **debug** APK (arm64, landscape, offline: no INTERNET permission) builds with:
+```
+tools/android/setup_android_env.sh                       # once: signer shim, debug keystore, export templates (~1 GB), Godot settings
+GODOT=/path/to/godot-4.3 tools/android/build_apk.sh     # -> build/perfect-heist-debug.apk
+```
+Sideload with `adb install build/perfect-heist-debug.apk` or copy it to the phone (allow "install unknown apps").
+**Status: built, signature-verified (v2) and boot-tested from exported data on desktop; NOT yet run on a real Android device.**
+APKs are v2-signed only (Android 7.0+/API 24+); the debug key is for testing, not for the Play Store. If you have a real
+Android SDK, point Godot at it instead and skip the shim (you then get v1-v3 signing and older-device support).
+
 ## Run the tests
 ```
 GODOT=/path/to/godot-4.3 ./run_tests.sh      # or put `godot` on PATH
