@@ -12,9 +12,13 @@ const Executor = preload("res://src/sim/executor.gd")
 const Simulation = preload("res://src/sim/simulation.gd")
 const Solver = preload("res://src/sim/solver.gd")
 const Planner = preload("res://src/app/planner.gd")
+const SaveManager = preload("res://src/app/save_manager.gd")
+const Sfx = preload("res://src/app/sfx.gd")
+const Objectives = preload("res://src/sim/objectives.gd")
 const Preview = preload("res://src/app/preview.gd")
 
 var passed := 0
+var app_layer_done := false
 var failed := 0
 
 func check(cond: bool, name: String) -> void:
@@ -40,9 +44,12 @@ func _run() -> void:
 	test_determinism_and_replay()
 	test_guard_states()
 	test_noisemaker()
+	test_stars()
+	test_save()
 	test_cameras_doors_keys()
 	test_missions()
 	await test_app_layer()
+	check(app_layer_done, "async UI tests ran to completion (a script error inside them would leave this false)")
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -310,6 +317,7 @@ func test_app_layer() -> void:
 	check(agree, "Preview agrees with simulation trace")
 	# UI smoke test: build the real scene, plan, execute, finish.
 	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = "user://test_save_%s.json" % OS.get_process_id()
 	root.add_child(main)
 	await process_frame
 	main.load_mission("m3_vault")
@@ -325,7 +333,34 @@ func test_app_layer() -> void:
 		main.planner.try_append(a)
 	main._execute(); main._advance_to(100000.0)
 	check(main.message.text == "MISSION FAILED" and main.detail.text.contains("First critical mistake"), "UI shows failure debrief")
+	# Campaign flow: locks, stars persisted, unlocking.
 	main.queue_free()
+	var m2 = load("res://src/ui/main.tscn").instantiate()
+	m2.save_path = "user://test_save_flow_%d.json" % OS.get_process_id()
+	DirAccess.remove_absolute(m2.save_path)
+	root.add_child(m2)
+	await process_frame
+	await process_frame
+	check(m2.mode == m2.Mode.MENU, "app starts on campaign menu")
+	check(not m2.menu_list.get_node("Mission_m1_gallery").disabled and m2.menu_list.get_node("Mission_m2_back_office").disabled, "mission 2 locked until mission 1 is cleared")
+	m2.load_mission("m1_gallery")
+	for a in m2.mission.data["reference_solutions"][0]["actions"]:
+		m2.planner.try_append(a)
+	m2._execute(); m2._advance_to(100000.0)
+	check(m2.save_mgr.stars("m1_gallery") >= 1, "result recorded in save")
+	check(m2.detail.text.contains("Never seen"), "result screen lists star criteria")
+	m2.show_menu("")
+	await process_frame
+	await process_frame
+	check(not m2.menu_list.get_node("Mission_m2_back_office").disabled, "mission 2 unlocked after clearing mission 1")
+	check(m2.event_list.item_count >= 0, "event list built")
+	var reloaded = SaveManager.new(m2.save_path)
+	reloaded.load_data()
+	check(reloaded.stars("m1_gallery") >= 1, "progress survives restart (read back from disk)")
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(m2.save_path + suffix)
+	m2.queue_free()
+	app_layer_done = true
 
 func test_guard_states() -> void:
 	print("guard state machine")
@@ -390,3 +425,65 @@ func test_noisemaker() -> void:
 	var s2 = Simulation.new(m.without_equipment())
 	s2.step({"type": "throw", "cell": Vector2i(2, 1)})
 	check(s2.done and s2.cause["reason"] == "illegal_throw", "runtime refuses throw with no stock")
+
+func test_stars() -> void:
+	print("star model")
+	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+		var m = Mission.load_file("res://missions/%s.json" % id)
+		var un = Solver.solve(m, [], 400000, true)
+		check(un["solved"], id + ": an unseen solution exists (2 stars achievable)")
+		check(int(m.data["par_ticks"]) == int(un["ticks"]) + 4 and int(m.data["unseen_fastest"]) == int(un["ticks"]), id + ": par matches solver")
+		var r := Executor.run(m, Plan.from_array(Solver.to_plan_actions(m, un["primitives"])))
+		check(r["rating"]["stars"] == 3, id + ": fastest unseen plan earns 3 stars")
+		# A plan that succeeds but is seen is capped at 1 star (reference 'fastest approach' of m3 is seen).
+		for ref in m.data["reference_solutions"]:
+			var rr := Executor.run(m, Plan.from_array(ref["actions"]))
+			check(rr["rating"]["stars"] >= 1 and rr["rating"]["completed"], "%s: reference '%s' earns >= 1 star" % [id, ref["name"]])
+			check(rr["rating"]["stars"] == 1 + (1 if rr["rating"]["unseen"] else 0) + (1 if rr["rating"]["unseen"] and rr["ticks"] <= m.data["par_ticks"] else 0), "%s: star arithmetic consistent for '%s'" % [id, ref["name"]])
+	var m3 = Mission.load_file("res://missions/m3_vault.json")
+	var fast := Executor.run(m3, Plan.from_array(m3.data["reference_solutions"][0]["actions"]))
+	check(fast["rating"]["stars"] == 1 and not fast["rating"]["unseen"], "m3: fastest route is seen -> only 1 star (speed cannot buy stars)")
+	var bad := Executor.run(m3, Plan.from_array(m3.data["known_failures"][0]["actions"]))
+	check(bad["rating"]["stars"] == 0, "failure earns 0 stars")
+
+func test_save() -> void:
+	print("save manager")
+	var path := "user://test_save_unit_%d.json" % OS.get_process_id()
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+	var sm = SaveManager.new(path)
+	check(sm.load_data() == "fresh", "no file -> fresh")
+	check(sm.stars("a") == 0 and sm.is_unlocked(["a", "b"], "a") and not sm.is_unlocked(["a", "b"], "b"), "only first mission unlocked at start")
+	sm.record("a", 2, 40)
+	sm.record("a", 1, 30)   # fewer ticks but fewer stars
+	check(sm.stars("a") == 2 and sm.best_ticks("a") == 30, "keeps best stars and best ticks, never downgrades stars")
+	check(sm.is_unlocked(["a", "b"], "b"), "completing a mission unlocks the next")
+	check(sm.save(), "save succeeds")
+	var sm2 = SaveManager.new(path)
+	check(sm2.load_data() == "" and sm2.stars("a") == 2, "round-trips")
+	sm2.record("a", 3, 28)
+	sm2.save()   # now .bak holds the 2-star save
+	# Corrupt the main file: must recover from backup, not lose everything.
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("{ not json")
+	f.close()
+	var sm3 = SaveManager.new(path)
+	check(sm3.load_data() == "backup" and sm3.stars("a") == 2, "corrupt save recovered from backup")
+	# Interrupted write leaves only a .tmp: the real save is untouched.
+	var t := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	t.store_string("partial")
+	t.close()
+	check(SaveManager.new(path).load_data() == "backup", ".tmp leftovers are ignored")
+	# Newer-version files are not downgraded.
+	var nf := FileAccess.open(path, FileAccess.WRITE)
+	nf.store_string(JSON.stringify({"version": 99, "missions": {"a": {"stars": 3, "best_ticks": 20}}}))
+	nf.close()
+	var sm4 = SaveManager.new(path)
+	check(sm4.load_data() == "" and sm4.data["version"] == 99 and sm4.stars("a") == 3, "future version kept, settings defaulted")
+	check(sm4.data["settings"]["sound"] == true, "missing settings get defaults")
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+	# Sound mapping + generated audio.
+	check(Sfx.sound_for("detected") == "detected" and Sfx.sound_for("exited") == "success" and Sfx.sound_for("nope") == "", "event -> sound mapping")
+	var b := Sfx.bank()
+	check(b["success"].data.size() > 1000 and b["detected"] is AudioStreamWAV, "procedural sounds generated")

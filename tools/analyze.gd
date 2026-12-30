@@ -9,6 +9,10 @@ func _init() -> void:
 	var m = Mission.load_file("res://missions/" + OS.get_cmdline_user_args()[0] + ".json")
 	var t0 := Time.get_ticks_msec()
 	var write_refs := OS.get_cmdline_user_args().has("--write-refs")
+	var un = Solver.solve(m, [], 400000, true)
+	print("unseen: ", un.solved, " ticks=", un.ticks, " states=", un.states)
+	if un.solved:
+		print("  unseen plan: ", JSON.stringify(Solver.to_plan_actions(m, un.primitives)))
 	var refs: Array = []
 	var r = Solver.solve(m)
 	if r.solved:
@@ -31,6 +35,14 @@ func _init() -> void:
 	for ref in m.data.get("reference_solutions", []):
 		var e = Executor.run(m, Plan.from_array(ref["actions"]))
 		print("reference '", ref["name"], "': ", e.outcome, " ticks=", e.get("ticks"), " ", e.get("errors"), e.get("cause"))
+	if OS.get_cmdline_user_args().has("--write-par") and un.solved:
+		var dp: Dictionary = m.data.duplicate(true)
+		dp["par_ticks"] = un.ticks + 4
+		dp["unseen_fastest"] = un.ticks
+		var fp := FileAccess.open("res://missions/" + OS.get_cmdline_user_args()[0] + ".json", FileAccess.WRITE)
+		fp.store_string(JSON.stringify(dp, " "))
+		fp.close()
+		print("wrote par ", dp["par_ticks"])
 	if write_refs:
 		var d: Dictionary = m.data.duplicate(true)
 		d["reference_solutions"] = refs

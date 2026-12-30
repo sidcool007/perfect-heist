@@ -8,7 +8,7 @@ const MapGrid = preload("res://src/sim/map_grid.gd")
 ## A* over tick states. Heuristic = static distance to finish the objectives (ignores guards), which is admissible and
 ## consistent, so the first solution found is a fastest one. Returns {solved, ticks, primitives, states, unique, exhausted}.
 ## `exhausted` is true only when the whole reachable space was searched (so solved == false then proves unsolvable).
-static func solve(mission, banned: Array = [], max_states := 400000) -> Dictionary:
+static func solve(mission, banned: Array = [], max_states := 400000, unseen := false) -> Dictionary:
 	var to_target := _dist_map(mission, mission.grid.target, banned)
 	var to_exit := _dist_map(mission, mission.grid.exit_cell, banned)
 	var start = Simulation.new(mission, false)
@@ -35,6 +35,8 @@ static func solve(mission, banned: Array = [], max_states := 400000) -> Dictiona
 			var c = sim.clone()
 			c.step(prim)
 			states += 1
+			if unseen and c.ever_sighted:
+				continue   # 'unseen' search: any sighting prunes the branch
 			if c.done:
 				if c.outcome == "success":
 					var prims: Array = [prim]

@@ -5,12 +5,13 @@ Design source: the Perfect Heist GDD; decisions in [SSOT.md](SSOT.md).
 
 ## Status
 Milestones 1-3 of the GDD are implemented in a playable prototype: tick-based stealth simulation with guards that freeze, investigate and resume patrol, planner UI with execution
-playback and debrief, cameras, doors, keycards, a noisemaker, and four solver-validated missions. 192 headless tests pass. UI was checked by
+playback and debrief, cameras, doors, keycards, a noisemaker, and four solver-validated missions. 246 headless checks pass. UI was checked by
 rendered screenshots (`docs/screenshots/`), **not** by human playtesting, so enjoyment/readability are unproven. Not built:
 intelligence points, contingency experiment (M4), audio, campaign/saves, Android export. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-![Planned route, Back Office](docs/screenshots/3_planned.png)
-![Failure debrief, The Vault](docs/screenshots/6_fail.png)
+![Campaign](docs/screenshots/0_menu.png)
+![Result and stars](docs/screenshots/5_result.png)
+![Failure debrief](docs/screenshots/6_fail.png)
 
 ## Play
 Open this folder in Godot 4.3 and run. Tap the map to add moves, use the action buttons, drag the slider to study patrols,

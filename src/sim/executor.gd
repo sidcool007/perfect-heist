@@ -3,6 +3,7 @@ extends RefCounted
 
 const Simulation = preload("res://src/sim/simulation.gd")
 const PlanValidator = preload("res://src/sim/plan_validator.gd")
+const Objectives = preload("res://src/sim/objectives.gd")
 
 ## Returns {valid, errors, outcome, ticks, cause, events, trace, debrief}
 static func run(mission, plan) -> Dictionary:
@@ -17,11 +18,13 @@ static func run(mission, plan) -> Dictionary:
 	if not sim.done:
 		sim.cause = {"reason": "plan_ended", "tick": sim.tick}
 		sim.outcome = "failure"
-	return {
+	var res := {
 		"valid": true, "errors": [], "outcome": sim.outcome, "ticks": sim.tick,
 		"cause": sim.cause, "events": sim.events, "trace": sim.trace,
 		"debrief": debrief(sim),
 	}
+	res["rating"] = Objectives.evaluate(mission, res)
+	return res
 
 static func debrief(sim) -> Dictionary:
 	var d := {"succeeded": [], "failed": [], "first_mistake": "", "timeline": [], "suggestion": ""}

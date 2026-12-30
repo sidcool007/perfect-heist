@@ -21,6 +21,7 @@ var tick := 0
 var player := Vector2i.ZERO
 var has_key := false
 var noise_left := 0
+var ever_sighted := false   # any watcher has ever started seeing the player (used for the 'unseen' star)
 var acquire_progress := 0
 var target_acquired := false
 var done := false
@@ -59,7 +60,7 @@ func clone():
 		c2.suspicion = cam.suspicion; c2.sees_player = cam.sees_player
 		c2.disabled = cam.disabled; c2.phase = cam.phase
 		s.cameras.append(c2)
-	s.tick = tick; s.player = player; s.has_key = has_key; s.noise_left = noise_left; s.acquire_progress = acquire_progress
+	s.tick = tick; s.player = player; s.has_key = has_key; s.noise_left = noise_left; s.ever_sighted = ever_sighted; s.acquire_progress = acquire_progress
 	s.target_acquired = target_acquired; s.done = done; s.outcome = outcome
 	s.cause = cause.duplicate(true)
 	if record:
@@ -184,6 +185,7 @@ func step(primitive: Dictionary) -> void:
 		if seen:
 			w.suspicion += 2 if dist <= mission.close_range else 1
 			if not w.sees_player:
+				ever_sighted = true
 				_log("sighted", {"guard": w.id, "guard_pos": w.pos, "player_pos": player, "dist": dist})
 		else:
 			w.suspicion = maxi(0, w.suspicion - 1)

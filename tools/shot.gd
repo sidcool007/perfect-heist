@@ -3,8 +3,12 @@ extends SceneTree
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = "user://test_save_%s.json" % OS.get_process_id()
 	root.add_child(main)
 	await _frames(5)
+	_save(out + "/0_menu.png")
+	main.load_mission("m1_gallery")
+	await _frames(3)
 	_save(out + "/1_plan.png")
 	main.load_mission("m2_back_office")
 	main.tick_slider.value = 10

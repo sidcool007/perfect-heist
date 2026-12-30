@@ -1,5 +1,14 @@
 # Changelog — Perfect Heist
 
+## 0.5.0 — Campaign, stars, saves, sound, touch layout
+- Three-star model (`objectives.gd`): extract / never seen / unseen within par. Par = solver's fastest *unseen* plan + 4;
+  the solver proves a 2-star route exists in every mission. Speed cannot buy stars (m3's fastest route is seen = 1 star).
+- Campaign menu with locks, stars, best ticks; versioned atomic saves with .bak recovery (`save_manager.gd`).
+- Procedural original sound effects driven by resolved events; interface-size, sound, playback-speed settings.
+- Result screen: star criteria, event list to jump the replay to key moments; per-mission hints.
+- 56px touch targets. Bug found by test: stale menu nodes kept old names after rebuild. Test harness now fails if the async UI
+  tests abort. 246 checks.
+
 ## 0.4.0 — Equipment
 - Noisemaker (`throw`), validator/solver/planner/UI support, mission `m4_loading_dock` (solvable with and without it). 192 tests.
 
