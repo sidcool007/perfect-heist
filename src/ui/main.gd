@@ -16,6 +16,18 @@ const FONT := 26
 const TOP_H := 80
 const BOTTOM_PLAN := 190
 const BOTTOM_OTHER := 110
+# Explicit palette (the accessibility suite measures contrast from these exact values).
+const C_BG := Color("14161c")
+const C_PANEL := Color("1b1d24")
+const C_BTN := Color("2c313c")
+const C_BTN_HOVER := Color("3a4150")
+const C_BTN_DISABLED := Color("23262e")
+const C_TEXT := Color("e8eaf0")
+const C_TEXT_DIM := Color("b8c4d6")
+const C_TEXT_DISABLED := Color("a3adbf")
+const C_GOOD := Color("7CFC9A")
+const C_BAD := Color("ff8a8a")
+const C_BANNER := Color("7a1f1f")
 const EDGE := 14           # minimum screen-edge margin so nothing sits under a thumb bezel or rounded corner
 
 enum Mode { MENU, PLAN, RUN, RESULT }
@@ -35,6 +47,7 @@ var pending_throw := false
 var next_event := 0
 var sounds: Dictionary = {}
 var sfx_player: AudioStreamPlayer
+var sfx_log: Array = []   # every sound actually played (for tests / audio-sync checks)
 var toast_timer: Timer
 var save_timer: Timer
 var save_banner: PanelContainer
@@ -83,6 +96,7 @@ var speed_pick: OptionButton
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	RenderingServer.set_default_clear_color(C_BG)
 	get_tree().set_auto_accept_quit(false)   # we handle back button / close so drafts are saved first
 	theme = _make_theme()
 	save_mgr = SaveManager.new(save_path, save_fs)
@@ -120,6 +134,27 @@ func _ready() -> void:
 func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = FONT
+	t.set_color("font_color", "Label", C_TEXT)
+	t.set_color("font_color", "Button", C_TEXT)
+	t.set_color("font_hover_color", "Button", C_TEXT)
+	t.set_color("font_pressed_color", "Button", C_TEXT)
+	t.set_color("font_focus_color", "Button", C_TEXT)
+	t.set_color("font_disabled_color", "Button", C_TEXT_DISABLED)
+	t.set_color("font_color", "CheckBox", C_TEXT)
+	t.set_color("font_color", "OptionButton", C_TEXT)
+	t.set_color("default_color", "RichTextLabel", C_TEXT)
+	t.set_color("font_color", "ItemList", C_TEXT)
+	t.set_color("font_selected_color", "ItemList", C_TEXT)
+	for state in [["normal", C_BTN], ["hover", C_BTN_HOVER], ["pressed", C_BTN_HOVER], ["focus", C_BTN], ["disabled", C_BTN_DISABLED]]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = state[1]
+		sb.set_corner_radius_all(12)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		t.set_stylebox(state[0], "Button", sb)
+		t.set_stylebox(state[0], "OptionButton", sb)
 	var circle := Image.create(56, 56, false, Image.FORMAT_RGBA8)   # big slider grabber you can actually hit with a thumb
 	for y in 56:
 		for x in 56:
@@ -135,7 +170,7 @@ func _make_theme() -> Theme:
 	track.content_margin_bottom = 8
 	t.set_stylebox("slider", "HSlider", track)
 	var panel := StyleBoxFlat.new()   # opaque: sheets must fully cover the board behind them
-	panel.bg_color = Color("1b1d24")
+	panel.bg_color = C_PANEL
 	panel.set_corner_radius_all(14)
 	panel.set_content_margin_all(18)
 	t.set_stylebox("panel", "PanelContainer", panel)
@@ -191,7 +226,7 @@ func _build_menu(parent: Control) -> void:
 	titles.add_child(_label("PERFECT HEIST", 44))
 	titles.add_child(_label("Every move is planned. Nothing goes as planned."))
 	save_status = _label("")
-	save_status.add_theme_color_override("font_color", Color("9ab"))
+	save_status.add_theme_color_override("font_color", C_TEXT_DIM)
 	titles.add_child(save_status)
 	head.add_child(_btn("Settings", func(): _show_page("settings", "Settings"), 190))
 	var scroll := ScrollContainer.new()
@@ -229,6 +264,9 @@ func _build_game(parent: Control) -> void:
 	title_label = _label("")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_label.clip_text = true   # a long mission title ellipsizes instead of pushing the buttons off-screen
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.custom_minimum_size = Vector2(60, 0)
 	top_bar.add_child(title_label)
 	brief_btn = _btn("Brief", func(): _show_page("briefing", "Briefing"), 120)
 	top_bar.add_child(brief_btn)
@@ -295,19 +333,22 @@ func _build_game(parent: Control) -> void:
 	rb.add_theme_constant_override("separation", 8)
 	game.add_child(rb)
 	run_bar = rb
-	rb.add_child(_btn("Pause / Play", func(): paused = not paused, 230))
-	rb.add_child(_btn("Step", _step_once, 130))
-	rb.add_child(_btn("1x", func(): speed = 1.0, 100))
-	rb.add_child(_btn("4x", func(): speed = 4.0, 100))
-	rb.add_child(_btn("Skip", func(): if mode == Mode.RUN: _advance_to(1.0e9), 130))
+	rb.add_child(_btn("Pause / Play", func(): paused = not paused, 200))
+	rb.add_child(_btn("< Back", _step_back, 110))
+	rb.add_child(_btn("Step >", _step_once, 110))
+	rb.add_child(_btn("1x", func(): speed = 1.0, 76))
+	rb.add_child(_btn("4x", func(): speed = 4.0, 76))
+	rb.add_child(_btn("Skip", func(): _skip_to_end(), 100))
 	run_label = _label("")
 	run_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	run_label.clip_text = true
+	run_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rb.add_child(run_label)
 
 func _build_sheets(parent: Control) -> void:
 	sheet_layer = Control.new()
 	sheet_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sheet_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	sheet_layer.mouse_filter = Control.MOUSE_FILTER_STOP   # nothing under an open sheet can be tapped
 	parent.add_child(sheet_layer)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -316,50 +357,54 @@ func _build_sheets(parent: Control) -> void:
 	sheet_layer.add_child(dim)
 	sheet = PanelContainer.new()
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sheet.offset_left = 70
-	sheet.offset_right = -70
-	sheet.offset_top = 30
-	sheet.offset_bottom = -30
+	sheet.offset_left = 40
+	sheet.offset_right = -40
+	sheet.offset_top = 16
+	sheet.offset_bottom = -16
 	sheet_layer.add_child(sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	sheet.add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	sheet_title = _label("", 34)
+	sheet_title = _label("", 32)
 	sheet_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sheet_title)
-	head.add_child(_btn("Close", _close_sheet, 160))
+	head.add_child(_btn("Close", _close_sheet, 150))
 	var body := Control.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(body)
 
-	# briefing page
-	var p1 := _page(body, "briefing")
+	# briefing: text scrolls, the Start button is pinned
+	var pg := _page(body, "briefing")
 	briefing = RichTextLabel.new()
 	briefing.bbcode_enabled = true
-	briefing.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p1.add_child(briefing)
-	p1.add_child(_btn("Start planning", _close_sheet))
+	briefing.fit_content = true
+	briefing.scroll_active = false
+	briefing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg["content"].add_child(briefing)
+	pg["foot"].add_child(_btn("Start planning", _close_sheet))
 
-	# steps page
-	var p2 := _page(body, "steps")
+	# steps: the list scrolls by itself, actions pinned
+	pg = _page(body, "steps", false)
 	plan_list = ItemList.new()
 	plan_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plan_list.custom_minimum_size = Vector2(0, 120)
 	plan_list.add_theme_constant_override("v_separation", 14)
-	p2.add_child(plan_list)
+	pg["content"].add_child(plan_list)
 	var pr := HBoxContainer.new()
-	p2.add_child(pr)
-	pr.add_child(_btn("Remove selected", _remove_selected, 260))
-	pr.add_child(_btn("Undo last", func(): planner.undo(); _say(""); _refresh_plan(); _refresh_steps(), 200))
-	pr.add_child(_btn("Clear all", func(): planner.clear(); _say(""); _refresh_plan(); _refresh_steps(), 200))
+	pg["foot"].add_child(pr)
+	pr.add_child(_btn("Remove selected", _remove_selected, 230))
+	pr.add_child(_btn("Undo last", func(): planner.undo(); _say(""); _refresh_plan(); _refresh_steps(), 160))
+	pr.add_child(_btn("Clear all", func(): planner.clear(); _say(""); _refresh_plan(); _refresh_steps(), 150))
 
-	# intel page
-	var p3 := _page(body, "intel")
+	# intel
+	pg = _page(body, "intel")
 	intel_row = VBoxContainer.new()
 	intel_row.add_theme_constant_override("separation", 14)
-	p3.add_child(intel_row)
+	intel_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg["content"].add_child(intel_row)
 	intel_label = _label("")
 	intel_row.add_child(intel_label)
 	var intel_help := _label("Pick a lead, then spend the point. Unknown guards and cameras stay hidden while planning until investigated; the execution replay always shows everything.")
@@ -368,36 +413,41 @@ func _build_sheets(parent: Control) -> void:
 	intel_pick = OptionButton.new()
 	intel_pick.custom_minimum_size = Vector2(0, BTN_H)
 	intel_row.add_child(intel_pick)
-	intel_row.add_child(_btn("Investigate", func(): _investigate(); _refresh_intel()))
+	pg["foot"].add_child(_btn("Investigate", func(): _investigate(); _refresh_intel()))
 
-	# result page
-	var p4 := _page(body, "result")
+	# result: debrief + moments scroll, the action row is pinned
+	pg = _page(body, "result")
 	detail = RichTextLabel.new()
 	detail.bbcode_enabled = true
-	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p4.add_child(detail)
-	p4.add_child(_label("Key moments (tap to watch):"))
+	detail.fit_content = true
+	detail.scroll_active = false
+	detail.custom_minimum_size = Vector2(0, 120)
+	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg["content"].add_child(detail)
+	pg["content"].add_child(_label("Key moments (tap to watch):"))
 	event_list = ItemList.new()
-	event_list.custom_minimum_size = Vector2(0, 150)
+	event_list.custom_minimum_size = Vector2(0, 130)
 	event_list.item_selected.connect(_jump_to_event)
-	p4.add_child(event_list)
+	pg["content"].add_child(event_list)
 	var rr := HBoxContainer.new()
-	p4.add_child(rr)
-	rr.add_child(_btn("Edit plan", func(): _close_sheet(); _edit_plan(), 200))
-	rr.add_child(_btn("Replay", func(): _close_sheet(); _execute(), 160))
-	next_btn = _btn("Next mission", func(): _close_sheet(); _next_mission(), 240)
+	pg["foot"].add_child(rr)
+	rr.add_child(_btn("Edit plan", func(): _close_sheet(); _edit_plan(), 170))
+	rr.add_child(_btn("Replay", func(): _close_sheet(); _execute(), 140))
+	next_btn = _btn("Next mission", func(): _close_sheet(); _next_mission(), 220)
 	rr.add_child(next_btn)
-	rr.add_child(_btn("Missions", func(): _close_sheet(); show_menu(""), 180))
+	rr.add_child(_btn("Missions", func(): _close_sheet(); show_menu(""), 160))
 
-	# settings page
-	var p5 := _page(body, "settings")
-	p5.add_theme_constant_override("separation", 18)
+	# settings
+	pg = _page(body, "settings")
+	var p5: VBoxContainer = pg["content"]
+	p5.add_theme_constant_override("separation", 14)
 	p5.add_child(_label("Interface size"))
 	scale_slider = HSlider.new()
 	scale_slider.min_value = 0.8
 	scale_slider.max_value = 1.5
 	scale_slider.step = 0.05
 	scale_slider.custom_minimum_size = Vector2(0, 60)
+	scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scale_slider.value_changed.connect(func(_x): _store_settings())
 	p5.add_child(scale_slider)
 	sound_check = CheckBox.new()
@@ -413,17 +463,35 @@ func _build_sheets(parent: Control) -> void:
 	speed_pick.custom_minimum_size = Vector2(0, BTN_H)
 	speed_pick.item_selected.connect(func(_i): _store_settings())
 	p5.add_child(speed_pick)
-	p5.add_child(_btn("Reset all progress", func(): save_mgr.reset_progress(); _save_now(); _close_sheet(); show_menu(""), 320))
+	p5.add_child(_btn("Reset all progress", func(): save_mgr.reset_progress(); _save_now(); _close_sheet(); show_menu(""), 300))
 	sheet_layer.visible = false
 
-func _page(body: Control, id: String) -> VBoxContainer:
-	var p := VBoxContainer.new()
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	p.add_theme_constant_override("separation", 10)
-	body.add_child(p)
-	pages[id] = p
-	p.visible = false
-	return p
+## A sheet page = [scrolling content] + [pinned footer actions]. `scroll=false` lets a child (e.g. an ItemList) scroll itself.
+func _page(body: Control, id: String, scroll := true) -> Dictionary:
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 8)
+	body.add_child(root)
+	var content: VBoxContainer
+	if scroll:
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		root.add_child(sc)
+		content = VBoxContainer.new()
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		content.add_theme_constant_override("separation", 10)
+		sc.add_child(content)
+	else:
+		content = VBoxContainer.new()
+		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		content.add_theme_constant_override("separation", 10)
+		root.add_child(content)
+	var foot := VBoxContainer.new()
+	root.add_child(foot)
+	pages[id] = root
+	root.visible = false
+	return {"content": content, "foot": foot}
 
 func _show_page(id: String, title: String) -> void:
 	for k in pages:
@@ -447,7 +515,7 @@ func _build_save_banner(parent: Control) -> void:
 	save_banner.offset_left = 20
 	save_banner.offset_right = -20
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("7a1f1f")
+	sb.bg_color = C_BANNER
 	sb.set_corner_radius_all(12)
 	sb.set_content_margin_all(12)
 	save_banner.add_theme_stylebox_override("panel", sb)
@@ -582,6 +650,7 @@ func _apply_settings(sync_controls := true) -> void:
 func play(sound_name: String) -> void:
 	if sound_name == "" or not bool(save_mgr.data["settings"]["sound"]) or not sounds.has(sound_name):
 		return
+	sfx_log.append(sound_name)
 	sfx_player.stream = sounds[sound_name]
 	sfx_player.play()
 
@@ -620,8 +689,8 @@ func load_mission(id: String) -> void:
 	board.threshold = mission.suspicion_threshold
 	title_label.text = "%d. %s" % [MISSIONS.find(id) + 1, mission.data["name"]]
 	var par := int(mission.data.get("par_ticks", 0))
-	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[color=#9ab]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE.[/i]" % [
-		mission.data["name"], mission.data["briefing"], mission.data.get("hint", ""), par]
+	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[color=#b8c4d6]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE.[/i]" % [
+		mission.data["name"], mission.data["briefing"], mission.data.get("learning_outcome", ""), mission.data.get("hint", ""), par]
 	_rebuild_toolbar()
 	_edit_plan()
 	if restored:
@@ -757,25 +826,55 @@ func _execute() -> void:
 	_say("")
 	_show_trace(0)
 
-func _step_once() -> void:
+func _skip_to_end() -> void:
 	if mode == Mode.RUN:
+		seek(1.0e9, true)
+
+func _step_once() -> void:
+	if mode == Mode.RUN or mode == Mode.RESULT:
 		paused = true
-		_advance_to(minf(run_tick + 1.0, float(result["trace"].size() - 1)))
+		seek(run_tick + 1.0, true)
+
+func _step_back() -> void:
+	if mode == Mode.RUN or mode == Mode.RESULT:
+		paused = true
+		seek(run_tick - 1.0, false)
 
 func _process(delta: float) -> void:
 	if mode == Mode.RUN and not paused:
-		_advance_to(run_tick + delta * speed * 4.0)
+		seek(run_tick + delta * speed * 4.0, true)
 
+## Legacy name used by playback code and tests: forward, audible seek.
 func _advance_to(t: float) -> void:
-	run_tick = minf(t, float(result["trace"].size() - 1))
+	seek(t, true)
+
+## Number of resolved events already behind the playhead at trace index `i` (event tick t is visible at trace index t+1).
+func events_behind(i: int) -> int:
+	var n := 0
+	for e in result["events"]:
+		if int(e["tick"]) + 1 <= i:
+			n += 1
+		else:
+			break   # events are recorded in tick order
+	return n
+
+## THE ONLY place the replay playhead moves. `audible` seeks play the sounds of events the playhead crosses going FORWARD;
+## backward seeks and jumps are silent. next_event always equals events_behind(playhead), so audio stays in sync whichever
+## way you seek.
+func seek(t: float, audible: bool) -> void:
+	if result.is_empty():
+		return
+	var last := float(result["trace"].size() - 1)
+	run_tick = clampf(t, 0.0, last)
 	var i := int(run_tick)
-	run_label.text = "tick %d / %d" % [i, result["trace"].size() - 1]
+	run_label.text = "tick %d / %d" % [i, int(last)]
 	_show_trace(i)
-	# Sound follows already-resolved events as playback reaches them (event tick t is visible at trace index t+1).
-	while next_event < result["events"].size() and int(result["events"][next_event]["tick"]) + 1 <= i:
-		play(Sfx.sound_for(result["events"][next_event]["type"]))
-		next_event += 1
-	if i >= result["trace"].size() - 1 and mode == Mode.RUN:
+	var target := events_behind(i)
+	if audible and target > next_event:
+		for k in range(next_event, target):
+			play(Sfx.sound_for(result["events"][k]["type"]))
+	next_event = target
+	if i >= int(last) and mode == Mode.RUN:
 		_finish()
 
 func _show_trace(i: int) -> void:
@@ -788,8 +887,7 @@ func _jump_to_event(idx: int) -> void:
 		return
 	var tick: int = event_list.get_item_metadata(idx)
 	paused = true
-	run_tick = float(mini(tick + 1, result["trace"].size() - 1))
-	_show_trace(int(run_tick))
+	seek(float(tick + 1), false)
 	_close_sheet()   # show the board at that moment; the Result button brings the debrief back
 	_say("tick %d: %s" % [tick, event_list.get_item_text(idx)])
 
@@ -811,7 +909,7 @@ func _finish() -> void:
 	for s in d["succeeded"]:
 		t += "[color=#7CFC9A]+ %s[/color]\n" % s
 	for f in d["failed"]:
-		t += "[color=#ff6b6b]- %s[/color]\n" % f
+		t += "[color=#ff8a8a]- %s[/color]\n" % f
 	if d["first_mistake"] != "":
 		t += "[b]First critical mistake:[/b] %s\n" % d["first_mistake"]
 	if not d["timeline"].is_empty():

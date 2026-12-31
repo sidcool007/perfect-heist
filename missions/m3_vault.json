@@ -7,6 +7,8 @@
      5
     ]
    ],
+   "intended": false,
+   "max_stars": 1,
    "name": "no camera panel"
   }
  ],
@@ -87,7 +89,31 @@
    "vision_range": 5
   }
  ],
+ "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase. You have 2 intelligence points for 3 unknowns: choose what to learn.",
  "id": "m3_vault",
+ "intel": {
+  "items": [
+   {
+    "cost": 1,
+    "id": "i_g1",
+    "label": "Lobby guard patrol",
+    "target": "g1"
+   },
+   {
+    "cost": 1,
+    "id": "i_g2",
+    "label": "Vault guard patrol",
+    "target": "g2"
+   },
+   {
+    "cost": 1,
+    "id": "i_c1",
+    "label": "Camera sweep",
+    "target": "c1"
+   }
+  ],
+  "points": 2
+ },
  "known_failures": [
   {
    "actions": [
@@ -143,7 +169,14 @@
    "actions": [
     {
      "cell": [
-      1,
+      5,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
       2
      ],
      "type": "move_to"
@@ -161,8 +194,8 @@
     },
     {
      "cell": [
-      6,
-      2
+      7,
+      1
      ],
      "type": "move_to"
     },
@@ -175,8 +208,8 @@
     },
     {
      "cell": [
-      7,
-      3
+      9,
+      2
      ],
      "type": "move_to"
     },
@@ -201,27 +234,16 @@
      "type": "acquire"
     },
     {
-     "ticks": 1,
-     "type": "wait"
+     "cell": [
+      16,
+      1
+     ],
+     "type": "move_to"
     },
     {
      "cell": [
       16,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      17,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      13,
-      2
+      3
      ],
      "type": "move_to"
     },
@@ -233,7 +255,7 @@
      "type": "move_to"
     },
     {
-     "ticks": 1,
+     "ticks": 2,
      "type": "wait"
     },
     {
@@ -256,36 +278,22 @@
     },
     {
      "cell": [
-      7,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      7,
+      11,
       2
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      3,
+      5,
       2
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      3,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      1,
-      4
+      5,
+      5
      ],
      "type": "move_to"
     },
@@ -301,21 +309,15 @@
     }
    ],
    "name": "fastest approach",
+   "stars": 1,
    "ticks": 52
   },
   {
    "actions": [
     {
      "cell": [
-      1,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
       5,
-      2
+      1
      ],
      "type": "move_to"
     },
@@ -349,34 +351,210 @@
      "type": "move_to"
     },
     {
+     "cell": [
+      5,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      13,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      11,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 3,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      13,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
      "ticks": 1,
      "type": "wait"
     },
     {
      "cell": [
-      4,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      4,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      7,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      7,
+      11,
       3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest unseen approach (3-star route)",
+   "stars": 3,
+   "ticks": 75
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      5,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      7,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      2
      ],
      "type": "move_to"
     },
@@ -402,6 +580,31 @@
     },
     {
      "cell": [
+      16,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      13,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
       11,
       3
      ],
@@ -414,18 +617,42 @@
     {
      "cell": [
       11,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      11,
       2
      ],
      "type": "move_to"
     },
     {
-     "ticks": 1,
-     "type": "wait"
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
     },
     {
      "cell": [
-      1,
-      2
+      5,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      5
      ],
      "type": "move_to"
     },
@@ -440,8 +667,9 @@
      "type": "exit"
     }
    ],
-   "name": "disable the camera at its panel",
-   "ticks": 58
+   "name": "without: no camera panel",
+   "stars": 1,
+   "ticks": 52
   }
  ],
  "rules": {
@@ -450,29 +678,5 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 75,
- "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase. You have 2 intelligence points for 3 unknowns: choose what to learn.",
- "intel": {
-  "points": 2,
-  "items": [
-   {
-    "id": "i_g1",
-    "target": "g1",
-    "cost": 1,
-    "label": "Lobby guard patrol"
-   },
-   {
-    "id": "i_g2",
-    "target": "g2",
-    "cost": 1,
-    "label": "Vault guard patrol"
-   },
-   {
-    "id": "i_c1",
-    "target": "c1",
-    "cost": 1,
-    "label": "Camera sweep"
-   }
-  ]
- }
+ "unseen_fastest": 75
 }

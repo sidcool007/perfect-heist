@@ -13,6 +13,11 @@ func _init() -> void:
 func _run() -> void:
 	var which: String = OS.get_cmdline_user_args()[0]
 	var path := "res://tests/suites/%s_suite.gd" % which
-	await load(path).new().run(self)
+	var script: Variant = load(path)
+	if script == null or not script.can_instantiate():
+		print("suite failed to load: ", path)
+		quit(2)
+		return
+	await script.new().run(self)
 	print("\n%s: %d passed, %d failed" % [which, passed, failed])
 	quit(1 if failed > 0 else 0)

@@ -7,6 +7,8 @@
      4
     ]
    ],
+   "intended": true,
+   "max_stars": 3,
    "name": "no central door"
   },
   {
@@ -16,6 +18,8 @@
      1
     ]
    ],
+   "intended": true,
+   "max_stars": 3,
    "name": "no north door"
   },
   {
@@ -59,6 +63,7 @@
    "vision_range": 5
   }
  ],
+ "hint": "Drag the tick slider to watch the guard's patrol. Stay out of his yellow cone; walls block his sight. Two doors lead to the east hall.",
  "id": "m1_gallery",
  "known_failures": [
   {
@@ -101,7 +106,7 @@
   "################"
  ],
  "name": "The Gallery",
- "par_ticks": 40,
+ "par_ticks": 46,
  "reference_solutions": [
   {
    "actions": [
@@ -121,14 +126,21 @@
     },
     {
      "cell": [
-      5,
-      4
+      6,
+      3
      ],
      "type": "move_to"
     },
     {
      "ticks": 1,
      "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      4
+     ],
+     "type": "move_to"
     },
     {
      "cell": [
@@ -156,50 +168,36 @@
     },
     {
      "cell": [
-      10,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      10,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
+      11,
       4
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      5,
+      10,
       4
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      5,
-      6
+      11,
+      4
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      1,
-      6
+      6,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      7
      ],
      "type": "move_to"
     },
@@ -215,39 +213,11 @@
     }
    ],
    "name": "fastest approach",
+   "stars": 3,
    "ticks": 36
   },
   {
    "actions": [
-    {
-     "cell": [
-      6,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      6,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      6,
-      1
-     ],
-     "type": "move_to"
-    },
     {
      "cell": [
       7,
@@ -261,15 +231,33 @@
     },
     {
      "cell": [
-      8,
+      6,
       1
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      8,
-      3
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      11,
+      1
      ],
      "type": "move_to"
     },
@@ -285,6 +273,13 @@
     },
     {
      "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
       8,
       3
      ],
@@ -299,8 +294,15 @@
     },
     {
      "cell": [
-      1,
+      6,
       1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      7
      ],
      "type": "move_to"
     },
@@ -316,135 +318,8 @@
     }
    ],
    "name": "without: no central door",
+   "stars": 3,
    "ticks": 42
-  },
-  {
-   "actions": [
-    {
-     "cell": [
-      1,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      6,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      8,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      11,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "type": "acquire"
-    },
-    {
-     "cell": [
-      10,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      10,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      6
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      1,
-      6
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      1,
-      7
-     ],
-     "type": "move_to"
-    },
-    {
-     "type": "exit"
-    }
-   ],
-   "name": "without: no north door",
-   "ticks": 36
   }
  ],
  "rules": {
@@ -453,6 +328,5 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 36,
- "hint": "Drag the tick slider to watch the guard's patrol. Stay out of his yellow cone; walls block his sight. Two doors lead to the east hall."
+ "unseen_fastest": 36
 }

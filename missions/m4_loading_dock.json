@@ -2,6 +2,8 @@
  "alt_bans": [
   {
    "cells": [],
+   "intended": true,
+   "max_stars": 3,
    "name": "no noisemaker",
    "no_equipment": true
   }
@@ -83,35 +85,56 @@
   "####################"
  ],
  "name": "The Loading Dock",
- "par_ticks": 46,
+ "par_ticks": 60,
  "reference_solutions": [
   {
    "actions": [
     {
      "cell": [
-      5,
+      7,
       1
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      9,
+      7,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      13,
       1
      ],
      "type": "throw"
     },
     {
      "cell": [
-      5,
+      15,
       3
      ],
      "type": "move_to"
     },
     {
      "cell": [
+      15,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
       16,
-      3
+      2
      ],
      "type": "move_to"
     },
@@ -127,22 +150,22 @@
     },
     {
      "cell": [
-      9,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      9,
+      16,
       3
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      1,
+      7,
       3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      5
      ],
      "type": "move_to"
     },
@@ -158,13 +181,111 @@
     }
    ],
    "name": "fastest approach",
+   "stars": 1,
    "ticks": 42
   },
   {
    "actions": [
     {
      "cell": [
+      5,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      11,
+      1
+     ],
+     "type": "throw"
+    },
+    {
+     "cell": [
+      7,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      16,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
       1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest unseen approach (3-star route)",
+   "stars": 3,
+   "ticks": 42
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      7,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
       3
      ],
      "type": "move_to"
@@ -188,15 +309,26 @@
      "type": "move_to"
     },
     {
-     "ticks": 6,
+     "ticks": 5,
      "type": "wait"
     },
     {
      "cell": [
-      16,
+      9,
       3
      ],
      "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
     },
     {
      "cell": [
@@ -210,22 +342,22 @@
     },
     {
      "cell": [
-      9,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      9,
+      16,
       3
      ],
      "type": "move_to"
     },
     {
      "cell": [
-      1,
+      7,
       3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      5
      ],
      "type": "move_to"
     },
@@ -241,6 +373,7 @@
     }
    ],
    "name": "without: no noisemaker",
+   "stars": 1,
    "ticks": 52
   }
  ],

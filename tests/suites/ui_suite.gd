@@ -1,0 +1,420 @@
+## Workstream D regression tests: UI layout audit (clipping, overlap, reachability, touch size) at several viewports and
+## UI scales, plus modal navigation and replay-seek consistency.
+extends RefCounted
+
+const FaultyFS = preload("res://tests/faulty_fs.gd")
+const Preview = preload("res://src/app/preview.gd")
+const Simulation = preload("res://src/sim/simulation.gd")
+const Mission = preload("res://src/sim/mission.gd")
+const Gen = preload("res://tests/mission_gen.gd")
+
+var t
+# [window w, window h, ui_scale]  (logical viewport = window / scale, with the 1280x720 base and 'expand' aspect)
+const CONFIGS := [[1280, 720, 1.5], [1280, 720, 1.0], [2400, 1080, 1.5], [1600, 1200, 1.5], [960, 540, 1.0]]
+
+func run(runner) -> void:
+	t = runner
+	print("UI layout audit + preview + replay (workstream D)")
+	_preview_equivalence()
+	await _briefing_shows_learning_outcome()
+	await _replay_seek()
+	await _layout_audit()
+
+func _is_interactive(n: Node) -> bool:
+	return n is BaseButton or n is Slider or n is ItemList
+
+func _collect(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if c is Control and not c.is_visible_in_tree():
+			continue
+		if c is Control and _is_interactive(c):
+			out.append(c)
+		_collect(c, out)
+
+func _in_scroll(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			return true
+		p = p.get_parent()
+	return false
+
+func _label_of(c: Control) -> String:
+	var txt := ""
+	if c is Button:
+		txt = c.text
+	return "%s(%s)" % [c.name, txt.left(24)]
+
+## Returns a list of problem strings for the visible UI at this moment.
+func _audit(main, vp: Vector2, state: String) -> Array:
+	var problems: Array = []
+	var items: Array = []
+	_collect(main, items)
+	if main.sheet_open():   # an open sheet deliberately covers (and blocks input to) everything beneath it
+		items = items.filter(func(c): return main.sheet_layer.is_ancestor_of(c) or main.save_banner.is_ancestor_of(c))
+	var bounds := Rect2(Vector2(-1, -1), vp + Vector2(2, 2))
+	var fixed: Array = []
+	for c in items:
+		var r: Rect2 = c.get_global_rect()
+		if _in_scroll(c):
+			# content that scrolls may extend beyond its viewport by design; its SCROLLER must be on screen
+			var p: Node = c.get_parent()
+			while p != null and not (p is ScrollContainer):
+				p = p.get_parent()
+			if p != null and not bounds.encloses(p.get_global_rect()):
+				problems.append("%s: scroller of %s is off-screen" % [state, _label_of(c)])
+			continue
+		fixed.append(c)
+		if not bounds.encloses(r):
+			problems.append("%s: %s clipped/off-screen %s vs viewport %s" % [state, _label_of(c), r, vp])
+		if c is BaseButton and (r.size.y < 56 or r.size.x < 56):
+			problems.append("%s: %s touch target too small %s" % [state, _label_of(c), r.size])
+		if c is Slider and r.size.y < 40:
+			problems.append("%s: slider %s too thin %s" % [state, c.name, r.size])
+		if c is Button and not (c is OptionButton) and r.size.x + 1.0 < c.get_minimum_size().x:
+			problems.append("%s: %s text does not fit (%s < %s)" % [state, _label_of(c), r.size.x, c.get_minimum_size().x])
+	for i in fixed.size():
+		for j in range(i + 1, fixed.size()):
+			var a: Control = fixed[i]
+			var b: Control = fixed[j]
+			if a.is_ancestor_of(b) or b.is_ancestor_of(a):
+				continue
+			var inter: Rect2 = a.get_global_rect().intersection(b.get_global_rect())
+			if inter.size.x > 2.0 and inter.size.y > 2.0:
+				problems.append("%s: %s overlaps %s" % [state, _label_of(a), _label_of(b)])
+	return problems
+
+func _settle(n: int = 3) -> void:
+	for i in n:
+		await t.process_frame
+
+func _layout_audit() -> void:
+	var path := "user://uiaudit_%d.json" % OS.get_process_id()
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+	var fs = FaultyFS.new()
+	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = path
+	main.save_fs = fs
+	t.root.add_child(main)
+	await _settle()
+	var all_problems: Array = []
+	var audits := 0
+	await _audit_selftest(main)
+	var original_size: Vector2i = t.root.size
+	for cfg in CONFIGS:
+		t.root.size = Vector2i(cfg[0], cfg[1])
+		main.save_mgr.set_setting("ui_scale", cfg[2])
+		main._apply_settings()
+		await _settle()
+		var vp: Vector2 = main.get_viewport_rect().size
+		var tag := "%dx%d@%.1f(logical %dx%d)" % [cfg[0], cfg[1], cfg[2], vp.x, vp.y]
+		# --- menu
+		main.show_menu("")
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " menu"))
+		audits += 1
+		# --- plan screens in a mission with camera + intel + (m4) noisemaker
+		for mid in ["m3_vault", "m4_loading_dock"]:
+			main.load_mission(mid)
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s %s briefing-sheet" % [tag, mid]))
+			audits += 1
+			main._close_sheet()
+			for a in main.mission.data["reference_solutions"][0]["actions"].slice(0, 6):
+				main.planner.try_append(a)
+			main._refresh_plan()
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s %s plan" % [tag, mid]))
+			audits += 1
+			for page in [["steps", "Your plan"], ["intel", "Intelligence"], ["briefing", "Briefing"]]:
+				main._refresh_steps()
+				main._show_page(page[0], page[1])
+				await _settle()
+				all_problems.append_array(_audit(main, vp, "%s %s sheet:%s" % [tag, mid, page[0]]))
+				audits += 1
+				main._close_sheet()
+		# --- persistent save banner + toast together with the plan screen
+		fs.hook = func(op, p): return "error" if op == "write" else ""
+		main.save_mgr.set_setting("sound", true)
+		main._save_now()
+		main._say("A long ordinary toast message that wraps across the screen to make sure it never hides important controls.")
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " plan+banner+toast"))
+		audits += 1
+		fs.hook = Callable()
+		main._save_now()
+		# --- settings sheet, run bar, result sheet (failure and success), result mode
+		main._show_page("settings", "Settings")
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " sheet:settings"))
+		audits += 1
+		main._close_sheet()
+		main.load_mission("m1_gallery")
+		main._close_sheet()
+		main.planner.clear()
+		for a in main.mission.data["reference_solutions"][0]["actions"]:
+			main.planner.try_append(a)
+		main._refresh_plan()
+		main._execute()
+		main._advance_to(5.0)
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " run"))
+		audits += 1
+		main._advance_to(1.0e9)
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " result-sheet(success)"))
+		audits += 1
+		main._close_sheet()
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " result-mode"))
+		audits += 1
+		main.load_mission("m3_vault")
+		main._close_sheet()
+		main.planner.clear()
+		for a in main.mission.data["known_failures"][0]["actions"]:
+			main.planner.try_append(a)
+		main._refresh_plan()
+		main._execute()
+		main._advance_to(1.0e9)
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " result-sheet(failure)"))
+		audits += 1
+		# the debrief's text must be reachable: its scroller is on screen and the pinned actions are visible
+		t.check(main.detail.get_parent() != null and main.next_btn.get_global_rect().size.y >= 56, "%s: debrief footer actions present" % tag)
+	t.root.size = original_size
+	main.save_mgr.set_setting("ui_scale", 1.0)
+	main._apply_settings()
+	if not all_problems.is_empty():
+		for p in all_problems.slice(0, 25):
+			print("    LAYOUT: ", p)
+	t.check(audits >= 70 and all_problems.is_empty(), "layout audit: %d screens/sheets x viewports, %d problems (clipping, overlap, touch size, text fit)" % [audits, all_problems.size()])
+	# modal behaviour: nothing under an open sheet is reachable; back closes the sheet first
+	main.load_mission("m3_vault")
+	main._show_page("steps", "Your plan")
+	t.check(main.sheet_layer.mouse_filter == Control.MOUSE_FILTER_STOP and main.sheet_open(), "open sheet blocks input to the controls beneath it")
+	var before: int = main.planner.actions.size()
+	main.board.cell_clicked.emit(Vector2i(2, 2))
+	t.check(main.planner.actions.size() == before, "taps on the board are ignored while a sheet is open")
+	main._go_back()
+	t.check(not main.sheet_open() and main.mode == main.Mode.PLAN, "back closes the sheet and stays in the mission")
+	main._go_back()
+	t.check(main.mode == main.Mode.MENU, "second back returns to the menu")
+	main.queue_free()
+	await _settle(2)
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+
+## Negative controls: prove the audit can FAIL, so a clean result means something.
+func _audit_selftest(main) -> void:
+	main.load_mission("m4_loading_dock")
+	main._close_sheet()
+	await _settle()
+	var vp: Vector2 = main.get_viewport_rect().size
+	var base := _audit(main, vp, "selftest-baseline")
+	var seen: Array = []
+	_collect(main, seen)
+	t.check(base.is_empty() and seen.filter(func(c): return not _in_scroll(c)).size() >= 5, "audit baseline is clean and actually inspects controls (%d fixed controls)" % seen.filter(func(c): return not _in_scroll(c)).size())
+	# 1. a button too wide for the top bar -> pushes something off-screen / clips
+	var wide := Button.new()
+	wide.text = "WIDE"
+	wide.custom_minimum_size = Vector2(vp.x * 1.5, 72)
+	main.top_bar.add_child(wide)
+	await _settle()
+	var p1 := _audit(main, vp, "selftest-wide")
+	t.check(p1.any(func(x): return x.contains("clipped")), "negative control: an oversized control is reported as clipped/off-screen")
+	main.top_bar.remove_child(wide)
+	wide.queue_free()
+	await _settle()   # let the layout recover before measuring where the Execute button really is
+	# 2. an overlapping control
+	var ov := Button.new()
+	ov.text = "OVERLAP"
+	ov.custom_minimum_size = Vector2(120, 72)
+	main.game.add_child(ov)
+	ov.global_position = main.exec_btn.get_global_rect().position
+	ov.size = Vector2(120, 72)   # a non-container parent does not apply minimum sizes
+	await _settle()
+	var p2 := _audit(main, vp, "selftest-overlap")
+	t.check(p2.any(func(x): return x.contains("overlaps")), "negative control: an overlapping control is reported")
+	main.game.remove_child(ov)
+	ov.queue_free()
+	# 3. a tiny touch target
+	var tiny := Button.new()
+	tiny.text = "x"
+	tiny.custom_minimum_size = Vector2(20, 20)
+	main.game.add_child(tiny)
+	tiny.global_position = Vector2(300, 200)
+	tiny.size = Vector2(20, 20)
+	await _settle()
+	var p3 := _audit(main, vp, "selftest-tiny")
+	t.check(p3.any(func(x): return x.contains("too small")), "negative control: a sub-56px touch target is reported")
+	main.game.remove_child(tiny)
+	tiny.queue_free()
+	await _settle()
+	t.check(_audit(main, vp, "selftest-restored").is_empty(), "audit is clean again after removing the injected controls")
+
+func _briefing_shows_learning_outcome() -> void:
+	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = "user://brief_%d.json" % OS.get_process_id()
+	t.root.add_child(main)
+	await _settle()
+	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+		main.load_mission(id)
+		t.check(main.briefing.text.contains(main.mission.data["learning_outcome"]) and main.briefing.text.contains("You will learn"), "%s: the briefing states the learning outcome" % id)
+		main._close_sheet()
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(main.save_path + suffix)
+	main.queue_free()
+	await _settle(2)
+
+func _preview_equivalence() -> void:
+	Preview.clear_cache()
+	var missions := []
+	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+		missions.append(Mission.load_file("res://missions/%s.json" % id))
+	for sd in range(1, 21):
+		var d := Gen.make(sd)
+		if not d.is_empty():
+			missions.append(Mission.from_dict(d))
+	var cache_bad := 0
+	var auth_bad := 0
+	var checked := 0
+	for mi in missions.size():
+		var m = missions[mi]
+		var real: bool = mi < 4
+		# authoritative simulation with the player parked where no one can ever see or touch them
+		var sim = Simulation.new(m)
+		sim.player = Vector2i(-50, -50)
+		for tick in range(0, Preview.MAX_TICK + 1):
+			var cached := Preview.snapshot(m, tick)
+			# the uncached reference re-simulates from tick 0 (slow): every tick for the real missions, every 10th for generated ones
+			if (real or tick % 10 == 0) and str(cached) != str(Preview.snapshot_uncached(m, tick)):
+				cache_bad += 1
+			if tick >= sim.trace.size():   # the authoritative sim stopped (mission time limit): nothing left to compare against
+				checked += 1
+				continue
+			var tr: Dictionary = sim.trace[tick]
+			for i in cached["guards"].size():
+				var pg: Dictionary = cached["guards"][i]
+				var sg: Dictionary = tr["guards"][i]
+				if pg["pos"] != sg["pos"] or pg["facing"] != sg["facing"] or pg["suspicion"] != sg["suspicion"] or pg["state"] != sg["state"]:
+					auth_bad += 1
+			for i in cached["cameras"].size():
+				var pc: Dictionary = cached["cameras"][i]
+				var sc: Dictionary = tr["cameras"][i]
+				if pc["facing"] != sc["facing"] or pc["pos"] != sc["pos"] or pc["disabled"] != sc["disabled"]:
+					auth_bad += 1
+			checked += 1
+			sim.step({"type": "wait"})
+	t.check(checked > 2500 and cache_bad == 0, "cached preview == uncached reference (every tick for the real missions, every 10th for generated) 0..%d over %d missions (%d snapshots, %d differences)" % [Preview.MAX_TICK, missions.size(), checked, cache_bad])
+	t.check(auth_bad == 0, "preview == authoritative Simulation (unseen player) for every guard/camera field at every tick (%d differences)" % auth_bad)
+	# the cache is really used and callers cannot corrupt it
+	var m0 = missions[0]
+	var a := Preview.snapshot(m0, 7)
+	a["guards"][0]["pos"] = Vector2i(99, 99)
+	a["player"] = Vector2i(1, 1)
+	t.check(Preview.snapshot(m0, 7)["guards"][0]["pos"] != Vector2i(99, 99) and not Preview.snapshot(m0, 7).has("player"), "mutating a returned snapshot never corrupts the cache")
+	t.check(Preview.cache_size() >= missions.size(), "one cache entry per mission (%d)" % Preview.cache_size())
+	# speed: cached lookup of tick 100 must not re-simulate (compare with uncached)
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		Preview.snapshot(m0, 100)
+	var cached_us := Time.get_ticks_usec() - t0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		Preview.snapshot_uncached(m0, 100)
+	var uncached_us := Time.get_ticks_usec() - t0
+	t.check(cached_us * 3 < uncached_us, "cached lookups are much cheaper than re-simulating (cached %d us vs uncached %d us for 200 reads)" % [cached_us, uncached_us])
+	# changed mission data gets a new cache entry (no stale previews)
+	var d1 := Gen.make(3)
+	var ma = Mission.from_dict(d1)
+	var before := Preview.snapshot(ma, 5)
+	d1["guards"] = []
+	var mb = Mission.from_dict(d1)
+	t.check(Preview.snapshot(mb, 5)["guards"].is_empty() and str(Preview.snapshot(ma, 5)) == str(before), "same id with different data does not reuse a stale cache entry")
+
+func _replay_seek() -> void:
+	var path := "user://seek_%d.json" % OS.get_process_id()
+	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = path
+	t.root.add_child(main)
+	await _settle()
+	main.load_mission("m2_back_office")
+	main._close_sheet()
+	for a in main.mission.data["reference_solutions"][0]["actions"]:
+		main.planner.try_append(a)
+	main._refresh_plan()
+	main._execute()
+	var events: Array = main.result["events"]
+	var last: int = main.result["trace"].size() - 1
+	t.check(events.size() >= 3 and last > 20, "replay fixture has events to cross (%d events, %d ticks)" % [events.size(), last])
+	main.paused = true
+	main.sfx_log.clear()
+	# forward audible: sounds for exactly the audible events crossed
+	main.seek(20.0, true)
+	var crossed_audible := 0
+	for e in events:
+		if int(e["tick"]) + 1 <= 20 and Sfx_name(e) != "":
+			crossed_audible += 1
+	t.check(main.sfx_log.size() == crossed_audible and main.next_event == main.events_behind(20), "forward seek to tick 20 plays exactly the %d crossed sounds (%d played)" % [crossed_audible, main.sfx_log.size()])
+	var logged: int = main.sfx_log.size()
+	# backward: silent, and the event pointer moves back with the playhead
+	main.seek(5.0, false)
+	t.check(main.sfx_log.size() == logged and main.next_event == main.events_behind(5) and int(main.run_tick) == 5, "backward seek is silent and rewinds the event pointer")
+	# forward again: the sounds are heard again exactly once
+	main.seek(20.0, true)
+	t.check(main.sfx_log.size() == logged + (crossed_audible - _audible_behind(events, 5)) and main.next_event == main.events_behind(20), "seeking forward again replays only the events between 5 and 20")
+	# jump to an event: silent, lands on the right tick
+	main.result_btn.pressed.emit() if false else null
+	var n_before: int = main.sfx_log.size()
+	main._finish_for_test() if false else null
+	# step back / step forward helpers
+	main._step_back()
+	t.check(int(main.run_tick) == 19 and main.sfx_log.size() == n_before, "step back moves exactly one tick, silently")
+	main._step_once()
+	t.check(int(main.run_tick) == 20, "step forward moves exactly one tick")
+	# clamping at both ends
+	main.seek(-50.0, false)
+	t.check(main.run_tick == 0.0 and main.next_event == 0, "seek clamps at the start")
+	# invariant under a random walk of seeks (forward/backward, audible/silent)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var ok := true
+	var expected_sounds: int = main.sfx_log.size()
+	var cur: int = int(main.run_tick)
+	for step in 300:
+		if main.mode != main.Mode.RUN:
+			break
+		var target := rng.randi_range(0, last - 1)   # never reach the end here (that would finish the mission)
+		var audible := rng.randf() < 0.5
+		if audible and target > cur:
+			for e in events:
+				if int(e["tick"]) + 1 <= target and int(e["tick"]) + 1 > cur and Sfx_name(e) != "":
+					expected_sounds += 1
+		main.seek(float(target), audible)
+		cur = target
+		if main.next_event != main.events_behind(cur) or int(main.run_tick) != cur:
+			ok = false
+	t.check(ok and main.sfx_log.size() == expected_sounds, "300 random seeks: event pointer always equals the playhead and sound count matches the forward crossings (%d sounds)" % main.sfx_log.size())
+	# reaching the end finishes the mission exactly once and opens the debrief
+	main.seek(1.0e9, true)
+	t.check(main.mode == main.Mode.RESULT and main.sheet_open(), "reaching the end finishes the mission and opens the debrief")
+	# in RESULT mode, jumping to a key moment (silent) lands on that moment without re-finishing
+	var logged2: int = main.sfx_log.size()
+	main.event_list.item_selected.emit(0)
+	var tick0: int = main.event_list.get_item_metadata(0)
+	t.check(int(main.run_tick) == tick0 + 1 and main.sfx_log.size() == logged2 and main.mode == main.Mode.RESULT and not main.sheet_open(), "jump to key moment: right tick, silent, sheet closes, no second finish")
+	main.queue_free()
+	await _settle(2)
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+
+func _audible_behind(events: Array, i: int) -> int:
+	var n := 0
+	for e in events:
+		if int(e["tick"]) + 1 <= i and Sfx_name(e) != "":
+			n += 1
+	return n
+
+func Sfx_name(e: Dictionary) -> String:
+	return preload("res://src/app/sfx.gd").sound_for(e["type"])
