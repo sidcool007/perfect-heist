@@ -1,66 +1,264 @@
-## SaveManager: versioned local progress + settings. Writes are atomic (temp file then rename) and the previous good save
-## is kept as .bak, so an interrupted write or corrupt file never loses progress: load() falls back to the backup.
+## SaveManager: versioned local progress + settings + plan drafts.
+##
+## Safety rules (each has a regression test):
+##  * The last known-good save can never be destroyed by a failed write: new data goes to a temp file, is read back and
+##    verified, and only then renamed over the primary. The primary is NEVER deleted as a rename fallback.
+##  * The backup (.bak) only ever receives a primary that passed FULL validation, and the copy is itself verified.
+##  * Every filesystem return code is checked; failures set `last_error` and leave `dirty` true so the UI can warn and retry.
+##  * Saves written by a NEWER version are never modified (byte-for-byte preserved): the manager goes read-only for that file.
+##  * Older supported versions are upgraded by explicit migration functions.
+##  * Each section (missions, drafts, settings) is validated independently; one bad section does not discard the others.
 extends RefCounted
 
-const VERSION := 1
+const FS = preload("res://src/app/fs.gd")
+const VERSION := 2
 
 var path: String
+var fs
 var data := {}
+var dirty := false
+var last_error := {}            # {} when healthy, else {"code", "message"} (player-readable)
+var locked_future := false      # file written by a newer game version: never overwritten
+var load_issues: Array = []     # [{code, path, message}] found while loading (sections dropped, etc.)
+var recovered_from := ""        # "", "backup", "fresh", "future_locked"
 
-func _init(p := "user://perfect_heist_save.json") -> void:
+func _init(p := "user://perfect_heist_save.json", filesystem = null) -> void:
 	path = p
-	data = _fresh()
+	fs = filesystem if filesystem != null else FS.new()
+	data = fresh()
 
-static func _fresh() -> Dictionary:
-	return {"version": VERSION, "missions": {}, "drafts": {}, "settings": {"ui_scale": 1.0, "speed": 2.0, "sound": true}}
+static func fresh() -> Dictionary:
+	return {"version": VERSION, "missions": {}, "drafts": {}, "settings": default_settings()}
 
-## Returns "" when loaded cleanly, "backup" when recovered from .bak, "fresh" when nothing usable exists.
-func load_data() -> String:
-	for candidate in [[path, ""], [path + ".bak", "backup"]]:
-		var parsed = _read(candidate[0])
-		if parsed != null:
-			data = _migrate(parsed)
-			return candidate[1]
-	data = _fresh()
-	return "fresh"
+static func default_settings() -> Dictionary:
+	return {"ui_scale": 1.0, "speed": 2.0, "sound": true}
 
-func _read(p: String):
-	if not FileAccess.file_exists(p):
+# ---------- pure validation / migration (no I/O) ----------
+static func _is_int(v: Variant) -> bool:
+	return (v is int) or (v is float and v == floorf(v) and absf(v) < 1.0e9)
+
+static func _issue(code: String, p: String, msg: String) -> Dictionary:
+	return {"code": code, "path": p, "message": msg}
+
+## Parse text without printing engine errors. Returns the value, or null when it is not valid JSON.
+static func parse_text(text: Variant) -> Variant:
+	if not (text is String):
 		return null
-	var f := FileAccess.open(p, FileAccess.READ)
-	if f == null:
+	var j := JSON.new()
+	if j.parse(text) != OK:
 		return null
-	var parsed = JSON.parse_string(f.get_as_text())
-	if parsed is Dictionary and parsed.has("version") and parsed.get("missions") is Dictionary:
-		return parsed
-	return null
+	return j.data
 
-## Explicit migrations live here; unknown newer versions are kept readable but never downgraded silently.
-func _migrate(d: Dictionary) -> Dictionary:
-	var out := _fresh()
-	out["version"] = maxi(int(d["version"]), VERSION)
-	out["missions"] = d["missions"]
-	if d.get("drafts") is Dictionary:
-		out["drafts"] = d["drafts"]
-	var st = d.get("settings", {})
-	if st is Dictionary:
-		out["settings"].merge(st, true)
+## Inspect a parsed save. Returns {"status": "invalid"|"future"|"ok", "data": sanitized Dictionary, "issues": Array, "version": int}.
+## "ok" data is always safe to use; sections that failed validation are dropped individually and listed in issues.
+static func inspect(parsed: Variant) -> Dictionary:
+	var out := {"status": "invalid", "data": fresh(), "issues": [], "version": 0}
+	if not (parsed is Dictionary):
+		out["issues"].append(_issue("E_SAVE_NOT_OBJECT", "", "The save file is not a JSON object."))
+		return out
+	if not parsed.has("version") or not _is_int(parsed["version"]):
+		out["issues"].append(_issue("E_SAVE_NO_VERSION", "version", "The save file has no valid version number."))
+		return out
+	var v := int(parsed["version"])
+	out["version"] = v
+	if v > VERSION:
+		out["status"] = "future"
+		out["issues"].append(_issue("E_SAVE_FUTURE", "version", "This save was written by a newer version of the game."))
+		return out
+	if v < 1:
+		out["issues"].append(_issue("E_SAVE_BAD_VERSION", "version", "Unsupported save version %d." % v))
+		return out
+	var d: Dictionary = parsed.duplicate(true)
+	while v < VERSION:   # explicit, ordered migrations
+		d = _migrate_step(d, v)
+		v += 1
+	var res := fresh()
+	var m := _clean_missions(d.get("missions", {}))
+	var dr := _clean_drafts(d.get("drafts", {}))
+	var st := _clean_settings(d.get("settings", {}))
+	res["missions"] = m["value"]
+	res["drafts"] = dr["value"]
+	res["settings"] = st["value"]
+	out["issues"].append_array(m["issues"])
+	out["issues"].append_array(dr["issues"])
+	out["issues"].append_array(st["issues"])
+	out["data"] = res
+	out["status"] = "ok"
 	return out
 
+static func _migrate_step(d: Dictionary, from_version: int) -> Dictionary:
+	match from_version:
+		1:   # v1 -> v2: plan drafts were added
+			if not d.has("drafts"):
+				d["drafts"] = {}
+			d["version"] = 2
+	return d
+
+static func _clean_missions(raw: Variant) -> Dictionary:
+	var out := {}
+	var issues := []
+	if not (raw is Dictionary):
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "missions", "Mission progress was not an object and was reset.")]}
+	for id in raw:
+		var e: Variant = raw[id]
+		var p := "missions.%s" % id
+		if not (id is String) or not (e is Dictionary):
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Progress entry is malformed and was dropped."))
+			continue
+		if not _is_int(e.get("stars", null)) or not _is_int(e.get("best_ticks", null)) or int(e["stars"]) < 0 or int(e["stars"]) > 3 or int(e["best_ticks"]) < 0:
+			issues.append(_issue("E_SAVE_ENTRY_VALUE", p, "Progress entry has out-of-range values and was dropped."))
+			continue
+		out[id] = {"stars": int(e["stars"]), "best_ticks": int(e["best_ticks"])}
+	return {"value": out, "issues": issues}
+
+static func _clean_drafts(raw: Variant) -> Dictionary:
+	var out := {}
+	var issues := []
+	if not (raw is Dictionary):
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "drafts", "Saved plans were not an object and were reset.")]}
+	for id in raw:
+		var e: Variant = raw[id]
+		var p := "drafts.%s" % id
+		if not (id is String) or not (e is Dictionary) or not (e.get("actions") is Array) or e["actions"].size() > 500:
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Saved plan is malformed and was dropped."))
+			continue
+		var ok := true
+		for a in e["actions"]:
+			if not (a is Dictionary) or not (a.get("type") is String):
+				ok = false
+		var rev: Variant = e.get("revealed", [])
+		if not ok or not (rev is Array):
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Saved plan has malformed steps and was dropped."))
+			continue
+		var rev_clean := []
+		for r in rev:
+			if r is String:
+				rev_clean.append(r)
+		out[id] = {"actions": e["actions"], "revealed": rev_clean, "intel_left": int(e["intel_left"]) if _is_int(e.get("intel_left", null)) and int(e["intel_left"]) >= 0 else 0}
+	return {"value": out, "issues": issues}
+
+static func _clean_settings(raw: Variant) -> Dictionary:
+	var out := default_settings()
+	var issues := []
+	if not (raw is Dictionary):
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "settings", "Settings were not an object and were reset.")]}
+	var s: Variant = raw.get("ui_scale", null)
+	if s != null:
+		if (s is float or s is int) and float(s) >= 0.8 and float(s) <= 1.5:
+			out["ui_scale"] = float(s)
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.ui_scale", "Interface size was invalid and was reset."))
+	var sp: Variant = raw.get("speed", null)
+	if sp != null:
+		if (sp is float or sp is int) and [1.0, 2.0, 4.0].has(float(sp)):
+			out["speed"] = float(sp)
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.speed", "Playback speed was invalid and was reset."))
+	var so: Variant = raw.get("sound", null)
+	if so != null:
+		if so is bool:
+			out["sound"] = so
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.sound", "Sound setting was invalid and was reset."))
+	return {"value": out, "issues": issues}
+
+# ---------- load ----------
+## Returns "" (clean primary), "backup" (primary unusable, backup used), "fresh" (nothing usable), "future_locked".
+func load_data() -> String:
+	load_issues = []
+	locked_future = false
+	last_error = {}
+	dirty = false
+	var p_text: Variant = fs.read_text(path)
+	var p := inspect(parse_text(p_text)) if p_text != null else {"status": "missing", "issues": []}
+	if p["status"] == "future":
+		return _lock_future(p)
+	if p["status"] == "ok":
+		data = p["data"]
+		load_issues = p["issues"]
+		recovered_from = ""
+		return ""
+	var b_text: Variant = fs.read_text(path + ".bak")
+	var b := inspect(parse_text(b_text)) if b_text != null else {"status": "missing", "issues": []}
+	if b["status"] == "future":
+		return _lock_future(b)
+	if b["status"] == "ok":
+		data = b["data"]
+		load_issues = b["issues"] + p["issues"]
+		recovered_from = "backup"
+		dirty = true   # the primary needs rewriting from the recovered data
+		return "backup"
+	data = fresh()
+	load_issues = p["issues"] + b["issues"]
+	recovered_from = "fresh"
+	return "fresh"
+
+func _lock_future(info: Dictionary) -> String:
+	locked_future = true
+	data = fresh()
+	load_issues = info["issues"]
+	recovered_from = "future_locked"
+	last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": "Your save was made by a newer version of the game. Progress will not be saved until you update."}
+	return "future_locked"
+
+# ---------- save ----------
+func _fail(code: String, msg: String) -> bool:
+	last_error = {"code": code, "message": msg}
+	dirty = true
+	return false
+
+## Atomic, verified save. Returns true only when the new data is committed AND read back identically.
 func save() -> bool:
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
+	if locked_future:
+		last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": "Your save was made by a newer version of the game. Progress will not be saved until you update."}
 		return false
-	f.store_string(JSON.stringify(data, " "))
-	f.close()
-	if FileAccess.file_exists(path):
-		DirAccess.copy_absolute(path, path + ".bak")
-	var err := DirAccess.rename_absolute(tmp, path)
-	if err != OK:
-		DirAccess.remove_absolute(path)
-		err = DirAccess.rename_absolute(tmp, path)
-	return err == OK
+	var text := JSON.stringify(data, " ")
+	var tmp := path + ".tmp"
+	# 1. write the new data beside the primary and verify it byte-for-byte
+	var e: int = fs.write_text(tmp, text)
+	if e != OK:
+		fs.remove(tmp)
+		return _fail("E_SAVE_WRITE", "Could not write your progress (error %d). Free some storage space and retry." % e)
+	if fs.read_text(tmp) != text:
+		fs.remove(tmp)
+		return _fail("E_SAVE_VERIFY", "Your progress did not save correctly. Please retry.")
+	# 2. rotate the backup, but only from a primary that is FULLY valid and unchanged by sanitising
+	if fs.exists(path):
+		var cur: Variant = fs.read_text(path)
+		var ins := inspect(parse_text(cur))
+		if ins["status"] == "ok" and ins["issues"].is_empty():
+			var btmp := path + ".bak.tmp"
+			var ce: int = fs.copy(path, btmp)
+			if ce == OK and fs.read_text(btmp) == cur:
+				if fs.rename(btmp, path + ".bak") != OK:
+					fs.remove(btmp)   # backup not rotated; the previous backup (if any) is untouched
+			else:
+				fs.remove(btmp)
+		elif ins["status"] == "future":
+			fs.remove(tmp)
+			locked_future = true
+			return _fail("E_SAVE_FUTURE_LOCKED", "A save from a newer game version appeared on disk; it was left untouched.")
+		else:
+			_quarantine(cur)   # keep an unreadable primary for manual recovery instead of silently overwriting it
+	# 3. commit: rename over the primary. On failure the primary is left exactly as it was (never deleted).
+	var re: int = fs.rename(tmp, path)
+	if re != OK:
+		fs.remove(tmp)
+		return _fail("E_SAVE_RENAME", "Could not finish saving (error %d). Your previous progress is safe. Please retry." % re)
+	if fs.read_text(path) != text:
+		return _fail("E_SAVE_VERIFY", "Your progress did not save correctly. Please retry.")
+	dirty = false
+	last_error = {}
+	return true
+
+func _quarantine(content: Variant) -> void:
+	if content is String and not fs.exists(path + ".corrupt"):
+		fs.write_text(path + ".corrupt", content)
+
+# ---------- data access ----------
+func set_setting(key: String, value: Variant) -> void:
+	data["settings"][key] = value
+	dirty = true
 
 ## Keep the best result per mission; never downgrades.
 func record(mission_id: String, stars: int, ticks: int) -> void:
@@ -69,6 +267,7 @@ func record(mission_id: String, stars: int, ticks: int) -> void:
 	if stars > 0 and (int(cur["best_ticks"]) == 0 or ticks < int(cur["best_ticks"])):
 		cur["best_ticks"] = ticks
 	data["missions"][mission_id] = cur
+	dirty = true
 
 func stars(mission_id: String) -> int:
 	return int(data["missions"].get(mission_id, {}).get("stars", 0))
@@ -84,14 +283,17 @@ func is_unlocked(order: Array, mission_id: String) -> bool:
 func reset_progress() -> void:
 	data["missions"] = {}
 	data["drafts"] = {}
+	dirty = true
 
 ## Unfinished plan per mission, so backgrounding/killing the app never loses work.
 func set_draft(mission_id: String, draft: Dictionary) -> void:
 	data["drafts"][mission_id] = draft
+	dirty = true
 
 func get_draft(mission_id: String) -> Dictionary:
 	var d = data["drafts"].get(mission_id, {})
 	return d if d is Dictionary else {}
 
 func clear_draft(mission_id: String) -> void:
-	data["drafts"].erase(mission_id)
+	if data["drafts"].erase(mission_id):
+		dirty = true

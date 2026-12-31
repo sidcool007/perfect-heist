@@ -21,6 +21,7 @@ const EDGE := 14           # minimum screen-edge margin so nothing sits under a 
 enum Mode { MENU, PLAN, RUN, RESULT }
 
 var save_path := "user://perfect_heist_save.json"   # tests override before add_child
+var save_fs = null                                    # tests inject a fault-injecting filesystem
 var save_mgr
 var mission
 var planner
@@ -35,6 +36,11 @@ var next_event := 0
 var sounds: Dictionary = {}
 var sfx_player: AudioStreamPlayer
 var toast_timer: Timer
+var save_timer: Timer
+var save_banner: PanelContainer
+var save_banner_label: Label
+var save_retry_btn: Button
+var save_status: Label
 
 # containers
 var safe_margin: MarginContainer
@@ -79,11 +85,16 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	get_tree().set_auto_accept_quit(false)   # we handle back button / close so drafts are saved first
 	theme = _make_theme()
-	save_mgr = SaveManager.new(save_path)
+	save_mgr = SaveManager.new(save_path, save_fs)
 	var load_state: String = save_mgr.load_data()
 	sounds = Sfx.bank()
 	sfx_player = AudioStreamPlayer.new()
 	add_child(sfx_player)
+	save_timer = Timer.new()   # debounce: bursts of plan edits / slider drags become ONE write
+	save_timer.one_shot = true
+	save_timer.wait_time = 0.7
+	save_timer.timeout.connect(_save_now)
+	add_child(save_timer)
 	toast_timer = Timer.new()
 	toast_timer.one_shot = true
 	toast_timer.wait_time = 3.5
@@ -98,10 +109,12 @@ func _ready() -> void:
 	_build_game(stack)
 	_build_menu(stack)
 	_build_sheets(stack)
+	_build_save_banner(stack)
 	_apply_settings()
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 	show_menu(load_state)
+	_update_save_ui()
 
 # ---------- theme & helpers ----------
 func _make_theme() -> Theme:
@@ -177,6 +190,9 @@ func _build_menu(parent: Control) -> void:
 	head.add_child(titles)
 	titles.add_child(_label("PERFECT HEIST", 44))
 	titles.add_child(_label("Every move is planned. Nothing goes as planned."))
+	save_status = _label("")
+	save_status.add_theme_color_override("font_color", Color("9ab"))
+	titles.add_child(save_status)
 	head.add_child(_btn("Settings", func(): _show_page("settings", "Settings"), 190))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -397,7 +413,7 @@ func _build_sheets(parent: Control) -> void:
 	speed_pick.custom_minimum_size = Vector2(0, BTN_H)
 	speed_pick.item_selected.connect(func(_i): _store_settings())
 	p5.add_child(speed_pick)
-	p5.add_child(_btn("Reset all progress", func(): save_mgr.reset_progress(); save_mgr.save(); _close_sheet(); show_menu(""), 320))
+	p5.add_child(_btn("Reset all progress", func(): save_mgr.reset_progress(); _save_now(); _close_sheet(); show_menu(""), 320))
 	sheet_layer.visible = false
 
 func _page(body: Control, id: String) -> VBoxContainer:
@@ -422,6 +438,55 @@ func _close_sheet() -> void:
 
 func sheet_open() -> bool:
 	return sheet_layer != null and sheet_layer.visible
+
+# ---------- saving (debounced writes + a banner that cannot be silently hidden) ----------
+func _build_save_banner(parent: Control) -> void:
+	save_banner = PanelContainer.new()
+	save_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	save_banner.offset_top = TOP_H + 4
+	save_banner.offset_left = 20
+	save_banner.offset_right = -20
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("7a1f1f")
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(12)
+	save_banner.add_theme_stylebox_override("panel", sb)
+	parent.add_child(save_banner)
+	var row := HBoxContainer.new()
+	save_banner.add_child(row)
+	save_banner_label = _label("")
+	save_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	save_banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(save_banner_label)
+	save_retry_btn = _btn("Retry save", func(): _save_now(), 220)
+	row.add_child(save_retry_btn)
+	save_banner.visible = false
+
+func _request_save() -> void:
+	save_timer.start()
+	_update_save_ui()
+
+## Write now (results, pause, back, retry). Skips the write when nothing changed and nothing is failing.
+func _save_now() -> bool:
+	save_timer.stop()
+	if not save_mgr.dirty and save_mgr.last_error.is_empty():
+		_update_save_ui()
+		return true
+	var ok: bool = save_mgr.save()
+	_update_save_ui()
+	return ok
+
+func _update_save_ui() -> void:
+	if save_banner == null:
+		return
+	var err: Dictionary = save_mgr.last_error
+	save_banner.visible = not err.is_empty()
+	if not err.is_empty():
+		save_banner_label.text = "NOT SAVED: %s" % err["message"]
+		save_retry_btn.visible = not save_mgr.locked_future
+	toast.offset_top = TOP_H + 4 + (96 if save_banner.visible else 0)
+	if save_status != null:
+		save_status.text = "Progress not saved" if not err.is_empty() else ("Saving..." if save_mgr.dirty else "Progress saved")
 
 # ---------- navigation / lifecycle ----------
 func _go_back() -> void:
@@ -449,7 +514,7 @@ func _persist() -> void:
 		return
 	if mission != null and planner != null and mode in [Mode.PLAN, Mode.RUN]:   # a finished (cleared) mission keeps no draft
 		save_mgr.set_draft(mission.id, planner.to_draft())
-	save_mgr.save()
+	_save_now()
 
 # ---------- menu ----------
 static func star_text(n: int) -> String:   # plain ASCII: the bundled font has no star glyphs and phone fallbacks vary
@@ -490,18 +555,18 @@ func show_menu(load_state := "") -> void:
 		menu_list.add_child(_label("Your progress was restored from the backup save."))
 
 func _store_settings() -> void:
-	var s: Dictionary = save_mgr.data["settings"]
-	s["ui_scale"] = scale_slider.value
-	s["sound"] = sound_check.button_pressed
-	s["speed"] = [1.0, 2.0, 4.0][speed_pick.selected]
-	save_mgr.save()
-	_apply_settings()
+	save_mgr.set_setting("ui_scale", scale_slider.value)
+	save_mgr.set_setting("sound", sound_check.button_pressed)
+	save_mgr.set_setting("speed", [1.0, 2.0, 4.0][speed_pick.selected])
+	_apply_settings(false)   # live visual/audio effect immediately...
+	_request_save()          # ...but the disk write is debounced (slider drags fire dozens of events)
 
-func _apply_settings() -> void:
+func _apply_settings(sync_controls := true) -> void:
 	var s: Dictionary = save_mgr.data["settings"]
-	scale_slider.set_value_no_signal(float(s["ui_scale"]))
-	sound_check.set_pressed_no_signal(bool(s["sound"]))
-	speed_pick.select([1.0, 2.0, 4.0].find(float(s["speed"])) if [1.0, 2.0, 4.0].has(float(s["speed"])) else 1)
+	if sync_controls:
+		scale_slider.set_value_no_signal(float(s["ui_scale"]))
+		sound_check.set_pressed_no_signal(bool(s["sound"]))
+		speed_pick.select([1.0, 2.0, 4.0].find(float(s["speed"])) if [1.0, 2.0, 4.0].has(float(s["speed"])) else 1)
 	speed = float(s["speed"])
 	var w := get_window()
 	if w != null:
@@ -600,7 +665,7 @@ func _investigate() -> void:
 	_refresh_intel()
 	_refresh_preview()
 	save_mgr.set_draft(mission.id, planner.to_draft())
-	save_mgr.save()
+	_request_save()
 
 func _begin_throw() -> void:
 	pending_throw = true
@@ -651,7 +716,7 @@ func _refresh_plan() -> void:
 	elif message.text == "" and hint == "":
 		_say("Plan is complete. Press EXECUTE.")
 	save_mgr.set_draft(mission.id, planner.to_draft())
-	save_mgr.save()
+	_request_save()
 
 func _refresh_preview() -> void:
 	if mode != Mode.PLAN:
@@ -730,7 +795,7 @@ func _finish() -> void:
 			"[OK]", "[OK]" if rating["unseen"] else "[--]", "[OK]" if rating["unseen"] and rating["within_par"] else "[--]", rating["par"]]
 		save_mgr.record(mission.id, rating["stars"], result["ticks"])
 		save_mgr.clear_draft(mission.id)
-		save_mgr.save()
+		_save_now()   # a result the player just earned is saved immediately, never debounced
 	for s in d["succeeded"]:
 		t += "[color=#7CFC9A]+ %s[/color]\n" % s
 	for f in d["failed"]:

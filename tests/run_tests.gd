@@ -47,7 +47,7 @@ func _run() -> void:
 	test_noisemaker()
 	test_intel()
 	test_stars()
-	test_save()
+	await preload("res://tests/suites/save_suite.gd").new().run(self)
 	test_cameras_doors_keys()
 	test_missions()
 	await test_app_layer()
@@ -460,48 +460,6 @@ func test_stars() -> void:
 	var bad := Executor.run(m3, Plan.from_array(m3.data["known_failures"][0]["actions"]))
 	check(bad["rating"]["stars"] == 0, "failure earns 0 stars")
 
-func test_save() -> void:
-	print("save manager")
-	var path := "user://test_save_unit_%d.json" % OS.get_process_id()
-	for suffix in ["", ".bak", ".tmp"]:
-		DirAccess.remove_absolute(path + suffix)
-	var sm = SaveManager.new(path)
-	check(sm.load_data() == "fresh", "no file -> fresh")
-	check(sm.stars("a") == 0 and sm.is_unlocked(["a", "b"], "a") and not sm.is_unlocked(["a", "b"], "b"), "only first mission unlocked at start")
-	sm.record("a", 2, 40)
-	sm.record("a", 1, 30)   # fewer ticks but fewer stars
-	check(sm.stars("a") == 2 and sm.best_ticks("a") == 30, "keeps best stars and best ticks, never downgrades stars")
-	check(sm.is_unlocked(["a", "b"], "b"), "completing a mission unlocks the next")
-	check(sm.save(), "save succeeds")
-	var sm2 = SaveManager.new(path)
-	check(sm2.load_data() == "" and sm2.stars("a") == 2, "round-trips")
-	sm2.record("a", 3, 28)
-	sm2.save()   # now .bak holds the 2-star save
-	# Corrupt the main file: must recover from backup, not lose everything.
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string("{ not json")
-	f.close()
-	var sm3 = SaveManager.new(path)
-	check(sm3.load_data() == "backup" and sm3.stars("a") == 2, "corrupt save recovered from backup")
-	# Interrupted write leaves only a .tmp: the real save is untouched.
-	var t := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	t.store_string("partial")
-	t.close()
-	check(SaveManager.new(path).load_data() == "backup", ".tmp leftovers are ignored")
-	# Newer-version files are not downgraded.
-	var nf := FileAccess.open(path, FileAccess.WRITE)
-	nf.store_string(JSON.stringify({"version": 99, "missions": {"a": {"stars": 3, "best_ticks": 20}}}))
-	nf.close()
-	var sm4 = SaveManager.new(path)
-	check(sm4.load_data() == "" and sm4.data["version"] == 99 and sm4.stars("a") == 3, "future version kept, settings defaulted")
-	check(sm4.data["settings"]["sound"] == true, "missing settings get defaults")
-	for suffix in ["", ".bak", ".tmp"]:
-		DirAccess.remove_absolute(path + suffix)
-	# Sound mapping + generated audio.
-	check(Sfx.sound_for("detected") == "detected" and Sfx.sound_for("exited") == "success" and Sfx.sound_for("nope") == "", "event -> sound mapping")
-	var b := Sfx.bank()
-	check(b["success"].data.size() > 1000 and b["detected"] is AudioStreamWAV, "procedural sounds generated")
-
 func test_intel() -> void:
 	print("intelligence")
 	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
@@ -583,12 +541,12 @@ func test_mobile() -> void:
 	_rm_save(spath)
 	var sm = SaveManager.new(spath)
 	sm.load_data()
-	sm.set_draft("m1", {"actions": [1]})
+	sm.set_draft("m1", {"actions": [{"type": "wait", "ticks": 1}]})
 	sm.save()
 	var sm2 = SaveManager.new(spath)
 	sm2.load_data()
 	var got: Array = sm2.get_draft("m1").get("actions", [])
-	check(got.size() == 1 and int(got[0]) == 1 and sm2.get_draft("zzz").is_empty(), "drafts persist (JSON numbers come back as floats, so compare numerically) and default to empty")
+	check(got.size() == 1 and got[0]["type"] == "wait" and sm2.get_draft("zzz").is_empty(), "drafts persist (JSON numbers come back as floats, so compare numerically) and default to empty")
 	sm2.clear_draft("m1")
 	check(sm2.get_draft("m1").is_empty(), "draft cleared")
 	_rm_save(spath)
