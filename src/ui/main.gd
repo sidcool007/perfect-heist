@@ -532,6 +532,13 @@ func show_menu(load_state := "") -> void:
 	for i in MISSIONS.size():
 		var id: String = MISSIONS[i]
 		var m = Mission.load_file("res://missions/%s.json" % id)
+		if m == null:   # damaged / invalid mission content: show it as unavailable instead of crashing the whole menu
+			var bad := _btn("%d.  (mission unavailable: %s)" % [i + 1, Mission.last_errors[0]["message"] if not Mission.last_errors.is_empty() else "invalid"], func(): pass)
+			bad.disabled = true
+			bad.custom_minimum_size = Vector2(0, 108)
+			bad.name = "Mission_" + id
+			menu_list.add_child(bad)
+			continue
 		var unlocked: bool = save_mgr.is_unlocked(MISSIONS, id)
 		var best: int = save_mgr.best_ticks(id)
 		var draft: Dictionary = save_mgr.get_draft(id)
@@ -594,7 +601,12 @@ func _set_mode_ui() -> void:
 	board_holder.add_theme_constant_override("margin_right", 8)
 
 func load_mission(id: String) -> void:
-	mission = Mission.load_file("res://missions/%s.json" % id)
+	var loaded = Mission.load_file("res://missions/%s.json" % id)
+	if loaded == null:
+		show_menu("")
+		_say("That mission could not be loaded (%s)." % (Mission.last_errors[0]["message"] if not Mission.last_errors.is_empty() else "invalid data"))
+		return
+	mission = loaded
 	planner = Planner.new(mission)
 	var draft: Dictionary = save_mgr.get_draft(id)
 	var restored := false

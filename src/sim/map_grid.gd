@@ -16,10 +16,12 @@ var key_cell := Vector2i(-1, -1)
 
 static func from_rows(map_rows: Array):
 	var g = load("res://src/sim/map_grid.gd").new()
-	g.rows = map_rows.duplicate()
-	g.height = map_rows.size()
+	g.rows = []
+	for r in map_rows:
+		g.rows.append(r if r is String else "")
+	g.height = g.rows.size()
 	for y in g.height:
-		var row: String = map_rows[y]
+		var row: String = g.rows[y]
 		g.width = maxi(g.width, row.length())
 		for x in row.length():
 			match row[x]:

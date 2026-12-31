@@ -25,15 +25,20 @@ var detour_i := 0
 const SEARCH_TICKS := 2
 
 static func create(grid, def: Dictionary):
+	if not (def.get("patrol") is Array) or def["patrol"].is_empty() or not (def.get("id") is String):
+		return null
 	var g = load("res://src/sim/guard.gd").new()
 	g.id = def["id"]
 	g.vision_range = int(def.get("vision_range", 5))
 	var pts: Array[Vector2i] = []
 	for p in def["patrol"]:
+		if not (p is Array) or p.size() != 2:
+			return null
 		pts.append(Vector2i(int(p[0]), int(p[1])))
 	for i in pts.size():
 		var seg = Pathfinding.path(grid, pts[i], pts[(i + 1) % pts.size()], true)
-		assert(seg != null, "guard %s patrol waypoints not connected" % g.id)
+		if seg == null:
+			return null   # unreachable for schema-valid missions; never assert/crash on bad data
 		if i == 0:
 			g.cells.append(pts[0])
 		for k in range(seg.size()):

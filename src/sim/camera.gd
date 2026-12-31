@@ -15,12 +15,14 @@ var disabled := false
 var phase := 0   # ticks elapsed; facing = facings[(phase / hold) % n]
 
 static func create(def: Dictionary):
+	if not (def.get("facings") is Array) or def["facings"].is_empty() or not (def.get("pos") is Array) or def["pos"].size() != 2 or not (def.get("id") is String):
+		return null
 	var c = load("res://src/sim/camera.gd").new()
 	c.id = def["id"]
 	c.pos = Vector2i(int(def["pos"][0]), int(def["pos"][1]))
 	for f in def["facings"]:
 		c.facings.append(Vector2i(int(f[0]), int(f[1])))
-	c.hold = int(def.get("hold", 3))
+	c.hold = maxi(1, int(def.get("hold", 3)))
 	c.vision_range = int(def.get("range", 6))
 	if def.has("panel"):
 		c.panel = Vector2i(int(def["panel"][0]), int(def["panel"][1]))

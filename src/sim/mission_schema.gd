@@ -83,7 +83,7 @@ static func validate(d: Variant) -> Array:
 	if d.has("difficulty"):
 		_need_int(d, "difficulty", 1, 5, "", errs)
 	# --- map
-	var grid := _validate_map(d, errs)
+	var grid: Variant = _validate_map(d, errs)
 	var ids := {}
 	# --- rules
 	var rules: Variant = d.get("rules", {})
@@ -221,7 +221,7 @@ static func _validate_guard(g: Variant, path: String, grid: Variant, ids: Dictio
 				errs.append(_e("E_PATROL_DISCONNECTED", "%s.patrol[%d]" % [path, i], "Guard waypoints (%d,%d) and (%d,%d) are not connected by walkable tiles." % [a.x, a.y, b.x, b.y]))
 		# a guard may not start on the player's entry tile (instant contact at tick 0)
 		var rows: Array = grid["rows"]
-		var e := _find(rows, "S")
+		var e: Variant = _find(rows, "S")
 		if e != null and cells[0] == e:
 			errs.append(_e("E_GUARD_ON_ENTRY", path + ".patrol[0]", "A guard cannot start on the player's entry tile."))
 

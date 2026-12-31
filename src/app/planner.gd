@@ -5,6 +5,7 @@ extends RefCounted
 const Plan = preload("res://src/sim/plan.gd")
 const PlanValidator = preload("res://src/sim/plan_validator.gd")
 const Executor = preload("res://src/sim/executor.gd")
+const MissionSchema = preload("res://src/sim/mission_schema.gd")
 
 var mission
 var actions: Array = []
@@ -20,10 +21,9 @@ func _init(m) -> void:
 func try_append(action: Dictionary) -> String:
 	var candidate := actions.duplicate(true)
 	candidate.append(action)
-	var errs := PlanValidator.validate(mission, Plan.from_array(candidate))
-	errs = errs.filter(func(e): return not e.contains("no termination"))
+	var errs := PlanValidator.hard_errors(mission, Plan.from_variant(candidate))
 	if not errs.is_empty():
-		return errs[0]
+		return errs[0]["message"]
 	actions.append(action)
 	return ""
 
@@ -44,8 +44,7 @@ func try_remove(index: int) -> String:
 		return "No such step."
 	var candidate := actions.duplicate(true)
 	candidate.remove_at(index)
-	var errs := PlanValidator.validate(mission, Plan.from_array(candidate)).filter(func(e): return not e.contains("no termination") and not e.contains("Plan is empty"))
-	if not errs.is_empty():
+	if not PlanValidator.hard_errors(mission, Plan.from_variant(candidate)).is_empty():
 		return "Later steps depend on this one. Undo from the end instead."
 	actions = candidate
 	return ""
@@ -54,18 +53,41 @@ func try_remove(index: int) -> String:
 func to_draft() -> Dictionary:
 	return {"actions": actions.duplicate(true), "revealed": revealed.keys(), "intel_left": intel_left}
 
-## Restores a draft only if it is still legal under the current mission data; returns true if restored.
-func restore_draft(d: Dictionary) -> bool:
-	if not (d.get("actions") is Array):
-		return false
-	var errs := PlanValidator.validate(mission, Plan.from_array(d["actions"])).filter(func(e): return not e.contains("no termination") and not e.contains("Plan is empty"))
-	if not errs.is_empty():
+## Structured problems with a saved draft: [{code, path, message}] ([] = safe to restore). Total over malformed input: the
+## draft is untrusted (it came from disk), so shape is checked BEFORE any field is indexed, then every step is validated
+## against the current mission rules.
+func draft_errors(d: Variant) -> Array:
+	var errs: Array = []
+	if not (d is Dictionary):
+		return [{"code": "E_DRAFT_TYPE", "path": "", "message": "The saved plan is malformed."}]
+	var acts: Variant = d.get("actions")
+	if not (acts is Array):
+		return [{"code": "E_DRAFT_TYPE", "path": "actions", "message": "The saved plan has no step list."}]
+	if acts.size() > PlanValidator.MAX_ACTIONS:
+		return [{"code": "E_PLAN_TOO_LONG", "path": "actions", "message": "The saved plan is too long."}]
+	for i in acts.size():
+		if not (acts[i] is Dictionary):
+			return [{"code": "E_ACTION_TYPE", "path": "actions[%d]" % i, "message": "The saved plan contains a malformed step."}]
+	var rev: Variant = d.get("revealed", [])
+	if not (rev is Array):
+		errs.append({"code": "E_DRAFT_TYPE", "path": "revealed", "message": "The saved intelligence list is malformed."})
+	else:
+		for i in rev.size():
+			if not (rev[i] is String) or _item(rev[i]) == null:
+				errs.append({"code": "E_DRAFT_INTEL", "path": "revealed[%d]" % i, "message": "The saved plan refers to unknown intelligence."})
+	if d.has("intel_left") and MissionSchema.as_int(d["intel_left"]) == null:
+		errs.append({"code": "E_DRAFT_TYPE", "path": "intel_left", "message": "The saved intelligence budget is malformed."})
+	errs.append_array(PlanValidator.hard_errors(mission, Plan.from_variant(acts)))
+	return errs
+
+## Restores a draft only if it is fully valid under the CURRENT mission data; otherwise leaves the planner untouched.
+func restore_draft(d: Variant) -> bool:
+	if not draft_errors(d).is_empty():
 		return false
 	actions = d["actions"].duplicate(true)
 	revealed = {}
 	for id in d.get("revealed", []):
-		if _item(str(id)) != null:
-			revealed[str(id)] = true
+		revealed[str(id)] = true
 	var spent := 0
 	for id in revealed:
 		spent += int(_item(id)["cost"])
@@ -73,23 +95,25 @@ func restore_draft(d: Dictionary) -> bool:
 	return true
 
 func is_complete() -> bool:
-	return PlanValidator.validate(mission, Plan.from_array(actions)).is_empty()
+	return PlanValidator.validate_detailed(mission, Plan.from_variant(actions)).is_empty()
 
 func completion_hint() -> String:
-	var errs := PlanValidator.validate(mission, Plan.from_array(actions))
-	return "" if errs.is_empty() else errs[0]
+	var errs := PlanValidator.validate_detailed(mission, Plan.from_variant(actions))
+	return "" if errs.is_empty() else errs[0]["message"]
 
 ## Where the player stands (and whether holding the key) after the plan so far.
 func virtual_pos() -> Vector2i:
 	var pos: Vector2i = mission.grid.entry
 	for a in actions:
-		if a["type"] == "move_to":
-			pos = Plan.cell_of(a)
+		if a is Dictionary and a.get("type") == "move_to":
+			var c: Vector2i = Plan.cell_of(a)
+			if c != Vector2i(-1, -1):
+				pos = c
 	return pos
 
 func has_key() -> bool:
 	for a in actions:
-		if a["type"] == "pickup":
+		if a is Dictionary and a.get("type") == "pickup":
 			return true
 	return false
 
