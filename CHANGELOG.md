@@ -7,6 +7,8 @@
 - **Path preview (V-07):** pressing a cell shows the route a tap would add, or a red cross with the reason; the plan is never touched.
 - **Release pipeline:** official Android SDK (`dl.google.com` allowed), JDK 17, Gradle AAB export, **target API 36** (Play's floor for new apps since 2026-08-31,
   confirmed on Google's page), minSdk 21, signed v1–v3, no permissions; `tools/android/build_release.sh` refuses a keystore inside the repo. Version 0.9.0 / code 3.
+- **Art pass (procedural, original):** checker floor, wall faces + lips, shadows, gem target, door/padlock icons, masked player, guard eye, range-fading vision cones;
+  all accessibility cues (hatching, `!`/`?`, text labels) retained and still test-pinned. Toast moved into the top-bar band (never over a board cell).
 - **Store readiness docs:** `docs/PRIVACY_POLICY.md`, `docs/STORE_LISTING.md` (age-suitability self-assessment for 9+, data-safety answers, listing text), `QUALITY_SCORECARD.md`.
 
 ## 0.8.0 — Pre-playtest hardening (branch `audit/pre-playtest-hardening`)
