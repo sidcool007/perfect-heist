@@ -32,8 +32,8 @@ static func all_primitives(mission) -> Array:
 
 ## Returns {"solved": bool, "ticks": int, "complete": bool, "primitives": Array}. `complete` is true when the whole space
 ## up to mission.max_ticks was searched (always, unless `cap` states were exceeded).
-static func solve(mission, banned: Array = [], unseen := false, cap := 400000) -> Dictionary:
-	var start = Simulation.new(mission, false)
+static func solve(mission, banned: Array = [], unseen := false, cap := 400000, from_state = null) -> Dictionary:
+	var start = from_state if from_state != null else Simulation.new(mission, false)
 	var frontier: Array = [[start, []]]
 	var seen := {full_key(start): true}
 	var prims := all_primitives(mission)

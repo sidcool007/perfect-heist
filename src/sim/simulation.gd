@@ -100,6 +100,17 @@ func _fail(reason: String, extra: Dictionary = {}) -> void:
 	cause = {"reason": reason, "tick": tick}
 	cause.merge(extra)
 
+## "" when throwing a noisemaker at `cell` is legal right now, otherwise a reason code. Single source of truth: the
+## step() rule, the plan validator and the solver's candidate generation all agree because they all use this.
+func throw_error(cell: Vector2i) -> String:
+	if noise_left <= 0:
+		return "no_noisemaker"
+	if absi(cell.x - player.x) + absi(cell.y - player.y) > mission.throw_range:
+		return "out_of_range"
+	if not mission.grid.is_walkable(cell, true):
+		return "not_floor"
+	return ""
+
 ## primitive: {"type": "move", "dir": Vector2i} | wait | acquire | pickup | {"type":"disable","camera":id} | exit
 func step(primitive: Dictionary) -> void:
 	if done:
@@ -135,8 +146,7 @@ func step(primitive: Dictionary) -> void:
 				_log("key_acquired", {"player_pos": player})
 		"throw":
 			var tc: Vector2i = primitive["cell"]
-			var td: int = absi(tc.x - player.x) + absi(tc.y - player.y)
-			if noise_left <= 0 or td > mission.throw_range or not mission.grid.is_walkable(tc, true):
+			if throw_error(tc) != "":
 				_fail("illegal_throw", {"cell": tc})
 				return
 			noise_left -= 1

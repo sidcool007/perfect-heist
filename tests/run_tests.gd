@@ -48,6 +48,7 @@ func _run() -> void:
 	test_intel()
 	test_stars()
 	await preload("res://tests/suites/save_suite.gd").new().run(self)
+	preload("res://tests/suites/solver_suite.gd").new().run(self)
 	test_cameras_doors_keys()
 	test_missions()
 	await test_app_layer()
@@ -225,7 +226,13 @@ func test_missions() -> void:
 			for c in b["cells"]:
 				cells.append(Vector2i(int(c[0]), int(c[1])))
 			var expect: bool = b.get("expect_solvable", true)
-			check(Solver.solve(m.without_equipment() if b.get("no_equipment", false) else m, cells)["solved"] == expect, "%s: '%s' solvable == %s" % [id, b["name"], expect])
+			var sr: Dictionary = Solver.solve(m.without_equipment() if b.get("no_equipment", false) else m, cells)
+			check(sr["solved"] == expect, "%s: '%s' solvable == %s" % [id, b["name"], expect])
+			if not expect:
+				check(sr["status"] == "exhausted", "%s: '%s' unsolvability is PROVEN (status=exhausted, not a state-limit stop)" % [id, b["name"]])
+			elif sr["solved"]:
+				var rep := Solver.replay(m.without_equipment() if b.get("no_equipment", false) else m, sr["primitives"])
+				check(rep["outcome"] == "success" and rep["ticks"] == sr["ticks"], "%s: '%s' solution replays through the simulation" % [id, b["name"]])
 	var odd := Executor.run(Mission.load_file("res://missions/m1_gallery.json"), Plan.from_array([{"type": "move_to", "cell": [1, 1]}, {"type": "move_to", "cell": [1, 7]}, {"type": "exit"}]))
 	check(odd["outcome"] == "invalid", "exit without target is invalid, not merely 'different'")
 

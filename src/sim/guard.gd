@@ -99,4 +99,7 @@ func snapshot() -> Dictionary:
 func key() -> String:
 	if suspicion == 0 and not sees_player and not is_investigating():
 		return str(idx)
-	return "%d:%d:%d,%d:%d:%d,%d:%d" % [idx, suspicion, pos.x, pos.y, detour_i, int(sees_player), last_seen.x, last_seen.y]
+	# The detour's CONTENT (where it is heading) is part of the state: two different noisemaker throws can leave a guard at the
+	# same position and step index but walking to different places. Omitting this merged such states in the solver (found by
+	# differential testing against the reference BFS, seed 54).
+	return "%d:%d:%d,%d:%d:%d,%d:%d:%d" % [idx, suspicion, pos.x, pos.y, detour_i, int(sees_player), last_seen.x, last_seen.y, detour.hash()]

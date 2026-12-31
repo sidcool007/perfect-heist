@@ -1,67 +1,97 @@
-## Solver (MissionValidator core): exhaustive BFS over the tick-based state space. Proves a mission is
-## solvable, and can be asked to avoid cells to prove alternative approaches exist.
+## Solver (the mission validator's engine): A* over tick states.
+##
+## Correctness properties (each covered by tests, including differential tests against an independent exhaustive BFS):
+##  * Best-cost relaxation: every state keeps its best known g; a cheaper path to a known state REPLACES the old entry and
+##    stale queue entries are skipped when popped. (The previous version marked states visited when generated, which could
+##    discard the cheaper path.)
+##  * Goals are queued and only returned when popped, so the first solution returned is optimal. (The previous version
+##    returned at generation time, which could return a longer solution.)
+##  * Heuristic = static distance to finish the remaining objectives. It is admissible and consistent (see `heuristic`).
+##  * Candidate generation is COMPLETE for every mechanic (a throw is considered at every cell the simulation would accept),
+##    so "unsolvable" is a real proof when - and only when - status == "exhausted".
+##  * Every result can be replayed through the authoritative Simulation (`replay`).
 extends RefCounted
 
 const Simulation = preload("res://src/sim/simulation.gd")
 const MapGrid = preload("res://src/sim/map_grid.gd")
 
-## A* over tick states. Heuristic = static distance to finish the objectives (ignores guards), which is admissible and
-## consistent, so the first solution found is a fastest one. Returns {solved, ticks, primitives, states, unique, exhausted}.
-## `exhausted` is true only when the whole reachable space was searched (so solved == false then proves unsolvable).
+const BIG := 9999
+
+## Returns {status, solved, ticks, primitives, states, unique, expanded, relaxations, stale_skipped, exhausted}.
+##   status "solved"    : primitives is a fastest solution (ticks = authoritative tick count).
+##   status "exhausted" : the entire reachable space (under the bans / unseen constraint) was searched: PROVEN unsolvable.
+##   status "limit"     : stopped at max_states: UNKNOWN. Callers must not treat this as unsolvable.
+## `banned` = cells the player may not enter. `unseen` = prune any state in which a guard/camera has ever seen the player.
 static func solve(mission, banned: Array = [], max_states := 400000, unseen := false) -> Dictionary:
-	var to_target := _dist_map(mission, mission.grid.target, banned)
-	var to_exit := _dist_map(mission, mission.grid.exit_cell, banned)
+	var maps := build_maps(mission, banned)
 	var start = Simulation.new(mission, false)
-	var nodes: Array = [{"sim": start, "parent": -1, "prim": {}, "g": 0}]
-	var seen := {start.state_key(): true}
-	var buckets := {}   # f -> Array of node indices
-	var f0 := _h(mission, start, to_target, to_exit)
-	buckets[f0] = [0]
-	if f0 >= 9999:   # goal statically unreachable under the bans: provably unsolvable
-		return {"solved": false, "ticks": -1, "primitives": [], "states": 0, "unique": 1, "exhausted": true}
-	var f := f0
-	var states := 0
-	var open := 1
-	while open > 0 and states < max_states:
-		while not buckets.has(f) or buckets[f].is_empty():
-			f += 1
-			if f > mission.max_ticks + 400:
-				return {"solved": false, "ticks": -1, "primitives": [], "states": states, "unique": seen.size(), "exhausted": true}
-		var ni: int = buckets[f].pop_back()   # deepest-first within an f level
-		open -= 1
-		var node: Dictionary = nodes[ni]
+	var stats := {"states": 0, "unique": 1, "expanded": 0, "relaxations": 0, "stale_skipped": 0}
+	var h0 := heuristic(mission, start, maps)
+	if h0 >= BIG:   # objectives statically unreachable under the bans: provably unsolvable
+		return _result("exhausted", [], -1, stats)
+	var nodes: Array = [{"sim": start, "g": 0, "parent": -1, "prim": {}, "key": start.state_key(), "goal": false}]
+	var best := {nodes[0]["key"]: 0}   # state key -> node id holding the best known g
+	var heap := _Heap.new()
+	heap.push([h0, 0, 0])   # [f, -g (prefer deeper on ties), node id]
+	var best_goal_g := BIG
+	while not heap.is_empty():
+		var top: Array = heap.pop()
+		var nid: int = top[2]
+		var node: Dictionary = nodes[nid]
+		if node["goal"]:
+			return _result("solved", _path(nodes, nid), int(node["g"]), stats)
+		if best.get(node["key"], -1) != nid:   # a cheaper path to this state was found after this entry was queued
+			stats["stale_skipped"] += 1
+			continue
+		stats["expanded"] += 1
 		var sim = node["sim"]
-		for prim in _moves(mission, sim, banned):
+		for prim in candidates(mission, sim, banned):
+			if stats["states"] >= max_states:
+				return _result("limit", [], -1, stats)
 			var c = sim.clone()
 			c.step(prim)
-			states += 1
+			stats["states"] += 1
 			if unseen and c.ever_sighted:
-				continue   # 'unseen' search: any sighting prunes the branch
+				continue
+			var g2: int = int(node["g"]) + 1
 			if c.done:
-				if c.outcome == "success":
-					var prims: Array = [prim]
-					var k := ni
-					while nodes[k]["parent"] != -1:
-						prims.push_front(nodes[k]["prim"])
-						k = nodes[k]["parent"]
-					return {"solved": true, "ticks": c.tick, "primitives": prims, "states": states, "unique": seen.size(), "exhausted": false}
+				if c.outcome == "success" and g2 < best_goal_g:
+					best_goal_g = g2
+					nodes.append({"sim": null, "g": g2, "parent": nid, "prim": prim, "key": "GOAL", "goal": true})
+					heap.push([g2, -g2, nodes.size() - 1])   # h(goal) = 0 so f = g; returned only when it is the cheapest entry
 				continue
 			var key: String = c.state_key()
-			if seen.has(key):
-				continue
-			seen[key] = true
-			nodes.append({"sim": c, "parent": ni, "prim": prim, "g": node["g"] + 1})
-			var h := _h(mission, c, to_target, to_exit)
-			var nf: int = node["g"] + 1 + h
-			if nf < f:
-				nf = f
-			if not buckets.has(nf):
-				buckets[nf] = []
-			buckets[nf].append(nodes.size() - 1)
-			open += 1
-	return {"solved": false, "ticks": -1, "primitives": [], "states": states, "unique": seen.size(), "exhausted": open == 0}
+			if best.has(key):
+				if int(nodes[best[key]]["g"]) <= g2:
+					continue
+				stats["relaxations"] += 1   # found a cheaper way to an already-known state: replace it
+			else:
+				stats["unique"] += 1
+			nodes.append({"sim": c, "g": g2, "parent": nid, "prim": prim, "key": key, "goal": false})
+			best[key] = nodes.size() - 1
+			var h := heuristic(mission, c, maps)
+			if h >= BIG:
+				continue   # cannot ever finish (e.g. banned cells cut the route): do not queue
+			heap.push([g2 + h, -g2, nodes.size() - 1])
+	return _result("exhausted", [], -1, stats)
 
-## BFS distances from `goal` over cells walkable with the key, honouring bans (ignores guards: admissible).
+static func _result(status: String, prims: Array, ticks: int, stats: Dictionary) -> Dictionary:
+	var r := {"status": status, "solved": status == "solved", "exhausted": status == "exhausted", "ticks": ticks, "primitives": prims}
+	r.merge(stats)
+	return r
+
+static func _path(nodes: Array, id: int) -> Array:
+	var prims: Array = []
+	var k := id
+	while nodes[k]["parent"] != -1:
+		prims.push_front(nodes[k]["prim"])
+		k = nodes[k]["parent"]
+	return prims
+
+## Distance maps used by the heuristic (key assumed available, guards ignored, banned cells excluded).
+static func build_maps(mission, banned: Array) -> Dictionary:
+	return {"target": _dist_map(mission, mission.grid.target, banned), "exit": _dist_map(mission, mission.grid.exit_cell, banned)}
+
 static func _dist_map(mission, goal: Vector2i, banned: Array) -> Dictionary:
 	var dist := {goal: 0}
 	var q: Array[Vector2i] = [goal]
@@ -76,13 +106,21 @@ static func _dist_map(mission, goal: Vector2i, banned: Array) -> Dictionary:
 				q.append(n)
 	return dist
 
-static func _h(mission, sim, to_target: Dictionary, to_exit: Dictionary) -> int:
-	var big := 9999
+## Lower bound on the ticks still needed. ADMISSIBLE: guards, locked doors and detours can only add time, never remove it,
+## and the player moves at most one cell per tick. CONSISTENT: one primitive lowers it by at most 1 (a move lowers the
+## distance by <= 1; an acquire tick lowers the remaining-acquire count by 1; the final acquire tick lowers it by exactly 1;
+## moving off the target raises it). Both properties are verified over generated missions in the test-suite.
+static func heuristic(mission, sim, maps: Dictionary) -> int:
 	if sim.target_acquired:
-		return int(to_exit.get(sim.player, big)) + 1
-	return int(to_target.get(sim.player, big)) + (mission.acquire_ticks - sim.acquire_progress) + int(to_exit.get(mission.grid.target, big)) + 1
+		return int(maps["exit"].get(sim.player, BIG)) + 1
+	var dt: int = int(maps["target"].get(sim.player, BIG))
+	var de: int = int(maps["exit"].get(mission.grid.target, BIG))
+	if dt >= BIG or de >= BIG:
+		return BIG
+	return dt + (mission.acquire_ticks - sim.acquire_progress) + de + 1
 
-static func _moves(mission, sim, banned: Array) -> Array:
+## Every primitive the simulation would accept from this state (complete for all mechanics; waiting is always legal).
+static func candidates(mission, sim, banned: Array) -> Array:
 	var out: Array = []
 	for d in MapGrid.DIRS:
 		var dest: Vector2i = sim.player + d
@@ -91,11 +129,13 @@ static func _moves(mission, sim, banned: Array) -> Array:
 	if sim.player == mission.grid.target and not sim.target_acquired:
 		out.append({"type": "acquire"})
 	if sim.noise_left > 0:
-		var spots: Array = mission.data.get("noise_spots", [])   # designer-declared throw targets keep the search small
-		for sp in spots:
-			var tc := Vector2i(int(sp[0]), int(sp[1]))
-			if absi(tc.x - sim.player.x) + absi(tc.y - sim.player.y) <= mission.throw_range and not banned.has(tc):
-				out.append({"type": "throw", "cell": tc})
+		# A noisemaker may be thrown at ANY legal cell (bans restrict where the PLAYER walks, not where a throw lands).
+		# Legality comes from the simulation's own rule, so the solver cannot drift from it.
+		for y in range(sim.player.y - mission.throw_range, sim.player.y + mission.throw_range + 1):
+			for x in range(sim.player.x - mission.throw_range, sim.player.x + mission.throw_range + 1):
+				var tc := Vector2i(x, y)
+				if sim.throw_error(tc) == "":
+					out.append({"type": "throw", "cell": tc})
 	if sim.player == mission.grid.key_cell and not sim.has_key:
 		out.append({"type": "pickup"})
 	for c in sim.cameras:
@@ -103,8 +143,17 @@ static func _moves(mission, sim, banned: Array) -> Array:
 			out.append({"type": "disable", "camera": c.id})
 	if sim.player == mission.grid.exit_cell and sim.target_acquired:
 		out.append({"type": "exit"})
-	out.append({"type": "wait"})   # last: A* explores the latest-generated child first, so plans prefer waiting to pacing
+	out.append({"type": "wait"})   # last: ties prefer waiting to pacing, so plans read naturally
 	return out
+
+## Replays primitives through the authoritative simulation. Returns {outcome, ticks, cause}.
+static func replay(mission, prims: Array) -> Dictionary:
+	var sim = Simulation.new(mission, false)
+	for p in prims:
+		sim.step(p)
+		if sim.done:
+			break
+	return {"outcome": sim.outcome if sim.done else "unfinished", "ticks": sim.tick, "cause": sim.cause}
 
 ## Convert solver primitives into a compact structured plan (straight runs merge into one move_to; exact because a
 ## straight run has a unique shortest path). Used to author reference solutions.
@@ -139,3 +188,47 @@ static func to_plan_actions(mission, prims: Array) -> Array:
 				acts.append(a)
 				last_dir = Vector2i.ZERO
 	return acts
+
+## Minimal binary min-heap over arrays compared lexicographically ([f, -g, id]).
+class _Heap:
+	var a: Array = []
+	func is_empty() -> bool:
+		return a.is_empty()
+	func _less(x: Array, y: Array) -> bool:
+		for i in x.size():
+			if x[i] != y[i]:
+				return x[i] < y[i]
+		return false
+	func push(item: Array) -> void:
+		a.append(item)
+		var i := a.size() - 1
+		while i > 0:
+			var par := (i - 1) / 2
+			if _less(a[i], a[par]):
+				var tmp = a[i]
+				a[i] = a[par]
+				a[par] = tmp
+				i = par
+			else:
+				break
+	func pop() -> Array:
+		var top: Array = a[0]
+		var last: Array = a.pop_back()
+		if not a.is_empty():
+			a[0] = last
+			var i := 0
+			while true:
+				var l := 2 * i + 1
+				var r := l + 1
+				var m := i
+				if l < a.size() and _less(a[l], a[m]):
+					m = l
+				if r < a.size() and _less(a[r], a[m]):
+					m = r
+				if m == i:
+					break
+				var tmp2 = a[i]
+				a[i] = a[m]
+				a[m] = tmp2
+				i = m
+		return top

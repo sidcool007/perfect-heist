@@ -35,6 +35,7 @@
    "vision_range": 7
   }
  ],
+ "hint": "Press 'Throw noise', then tap a floor cell within 6 tiles: the guard walks over to check it, opening a window. You can also time him without it.",
  "id": "m4_loading_dock",
  "known_failures": [
   {
@@ -82,69 +83,7 @@
   "####################"
  ],
  "name": "The Loading Dock",
- "noise_spots": [
-  [
-   9,
-   1
-  ],
-  [
-   9,
-   3
-  ],
-  [
-   9,
-   5
-  ],
-  [
-   11,
-   1
-  ],
-  [
-   11,
-   3
-  ],
-  [
-   11,
-   5
-  ],
-  [
-   13,
-   1
-  ],
-  [
-   13,
-   3
-  ],
-  [
-   13,
-   5
-  ],
-  [
-   15,
-   1
-  ],
-  [
-   15,
-   3
-  ],
-  [
-   15,
-   5
-  ],
-  [
-   17,
-   1
-  ],
-  [
-   17,
-   3
-  ],
-  [
-   17,
-   5
-  ]
- ],
- "par_ticks": 47,
+ "par_ticks": 46,
  "reference_solutions": [
   {
    "actions": [
@@ -313,6 +252,5 @@
   "suspicion_threshold": 3,
   "throw_range": 6
  },
- "unseen_fastest": 43,
- "hint": "Press 'Throw noise', then tap a floor cell within 6 tiles: the guard walks over to check it, opening a window. You can also time him without it."
+ "unseen_fastest": 42
 }

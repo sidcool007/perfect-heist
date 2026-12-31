@@ -5,6 +5,14 @@ const Mission = preload("res://src/sim/mission.gd")
 const MapGrid = preload("res://src/sim/map_grid.gd")
 const Pathfinding = preload("res://src/sim/pathfinding.gd")
 
+## Deterministic Fisher-Yates using the SEEDED rng (Array.shuffle() uses the global RNG and would make seeds irreproducible).
+static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = a[i]
+		a[i] = a[j]
+		a[j] = tmp
+
 ## Returns a mission Dictionary (not yet a Mission) for `seed`. Features vary with the seed so all mechanics get coverage.
 static func make(seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -26,7 +34,7 @@ static func make(seed_value: int) -> Dictionary:
 					floor_cells.append(Vector2i(x, y))
 		if floor_cells.size() < 8:
 			continue
-		floor_cells.shuffle()
+		_shuffle(floor_cells, rng)
 		var want_door := rng.randf() < 0.35
 		var specials := ["S", "T", "X"] + (["K", "L"] if want_door else [])
 		var placed := {}
@@ -62,7 +70,7 @@ static func make(seed_value: int) -> Dictionary:
 			var pw: Vector2i = walkable[rng.randi_range(0, walkable.size() - 1)]
 			var cx := rng.randi_range(1, w - 2)
 			var cam_facings := [[0, 1], [1, 0], [0, -1], [-1, 0]]
-			cam_facings.shuffle()
+			_shuffle(cam_facings, rng)
 			data["cameras"] = [{"id": "c0", "pos": [cx, 0], "facings": cam_facings.slice(0, rng.randi_range(1, 3)), "hold": rng.randi_range(1, 3), "range": rng.randi_range(2, 5), "panel": [pw.x, pw.y]}]
 		if rng.randf() < 0.45:
 			data["equipment"] = {"noisemaker": 1}

@@ -10,21 +10,24 @@ func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	var write_refs := OS.get_cmdline_user_args().has("--write-refs")
 	var un = Solver.solve(m, [], 400000, true)
-	print("unseen: ", un.solved, " ticks=", un.ticks, " states=", un.states)
+	print("unseen: ", un.status, " ticks=", un.ticks, " states=", un.states)
 	if un.solved:
 		print("  unseen plan: ", JSON.stringify(Solver.to_plan_actions(m, un.primitives)))
 	var refs: Array = []
 	var r = Solver.solve(m)
 	if r.solved:
 		refs.append({"name": "fastest approach", "ticks": r.ticks, "actions": Solver.to_plan_actions(m, r.primitives)})
-	print("solve: ", r.solved, " ticks=", r.ticks, " states=", r.states, " ms=", Time.get_ticks_msec() - t0)
+	print("solve: ", r.status, " ticks=", r.ticks, " states=", r.states, " relaxed=", r.relaxations, " stale=", r.stale_skipped, " ms=", Time.get_ticks_msec() - t0)
+	if r.solved:
+		var rep = Solver.replay(m, r.primitives)
+		print("  replay: ", rep.outcome, " ticks=", rep.ticks, " (must match solver)")
 	print("  plan: ", JSON.stringify(Solver.to_plan_actions(m, r.primitives)))
 	for b in m.data.get("alt_bans", []):
 		var cells: Array = []
 		for c in b["cells"]:
 			cells.append(Vector2i(int(c[0]), int(c[1])))
 		var r2 = Solver.solve(m.without_equipment() if b.get("no_equipment", false) else m, cells)
-		print("ban ", b["name"], ": ", r2.solved, " ticks=", r2.ticks)
+		print("ban ", b["name"], ": ", r2.status, " ticks=", r2.ticks)
 		if r2.solved:
 			print("  plan: ", JSON.stringify(Solver.to_plan_actions(m, r2.primitives)))
 			if true:
