@@ -21,3 +21,11 @@
 ## Open design decisions
 - Whether contingency tokens (GDD §11) ship: requires the A/B experiment in Milestone 4.
 - Whether close-range doubling (+2) is understandable to players; revisit after playtests.
+
+
+## Audit status (0.8.0)
+Open items are tracked with IDs in `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`, `UI_UX_AUDIT.md` and `RELEASE_READINESS.md`; the
+ordered plan is `IMPLEMENTATION_ROADMAP.md`. Headline open items: **E-03** (m2 teaches 5 mechanics at once), **E-05** (m2/m3 have one stealth
+approach), **R-03** (never run on a device), **R-01/R-02** (debug-signed, v2-only, no release keystore/AAB), **G-05** (no alert propagation),
+**V-02** (no animation). The older "solver may hit the state cap" note is superseded: a capped search now reports `status=limit` and is never
+treated as proof of unsolvability.

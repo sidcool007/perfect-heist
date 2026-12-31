@@ -54,6 +54,7 @@ func _run() -> void:
 	preload("res://tests/suites/content_suite.gd").new().run(self)
 	await preload("res://tests/suites/accessibility_suite.gd").new().run(self)
 	preload("res://tests/suites/guard_suite.gd").new().run(self)
+	await preload("res://tests/suites/board_suite.gd").new().run(self)
 	test_cameras_doors_keys()
 	test_missions()
 	await test_app_layer()

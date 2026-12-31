@@ -44,6 +44,31 @@ within `noise_radius` (default 8) of that cell that is not already alerted start
 sighting). Missions may list `noise_spots` to bound the solver's search. `m4_loading_dock` proves it is a choice, not a
 requirement: solvable with the noisemaker (42 ticks) and without (52).
 
+## Persistence (v2) — see `src/app/save_manager.gd`
+Save format version **2**: `{version, missions{id:{stars,best_ticks}}, drafts{id:{actions,revealed,intel_left}}, settings{ui_scale,speed,sound}}`.
+v1 → v2 is an explicit migration (adds `drafts`). Writes are temp-file → read-back verify → backup rotation (only from a fully valid primary) →
+atomic rename; the primary is never deleted; every filesystem return code is checked. A save from a **newer** version is never modified
+(read-only mode with a persistent warning). Sections are validated independently. Writes are debounced (0.7 s) except results/back/pause/Retry.
+
+## Solver semantics — see `src/sim/solver.gd`
+A* with best-cost relaxation; goals are queued and returned only when popped (so the first solution is optimal); heuristic admissible and
+consistent; candidate generation complete (a noisemaker may be thrown at **any** cell `Simulation.throw_error` accepts). Result `status`:
+`solved` | `exhausted` (whole reachable space searched ⇒ **proven** unsolvable) | `limit` (stopped by the state cap ⇒ **unknown**).
+`Guard.key()` includes the detour's content: any new state that affects the future must be added to `state_key()`.
+
+## Input safety — see `src/sim/mission_schema.gd`
+All external mission data passes `MissionSchema.validate()` before any object is built; errors are `{code, path, message}`; unknown fields are
+rejected. Plans/drafts are validated by `PlanValidator.validate_detailed()` which is total over malformed input.
+
+## Stars and par policy (`tools/analyze.gd --write-par`)
+1★ extract with the target · 2★ also never seen · 3★ also within `par_ticks`. **par = slowest *intended* approach's fastest unseen route + 4.**
+Each `alt_bans` entry declares `intended` and a solver-derived `max_stars`; approaches that cannot be stealthy are *fallbacks* with their true cap.
+Speed cannot buy stars (a seen route earns 1★ however fast). The rule is regression-tested (`content_suite`).
+
+## Touch input
+The board supports pinch / wheel zoom (1–3×) and drag-pan with clamping; a tap fires on release only if the pointer moved less than 14 px and no
+pinch occurred. Zoom resets when a mission loads. Measured cell size without zoom is 2.7–5.9 mm on assumed phone sizes (see `UI_UX_AUDIT.md`).
+
 ## Plans
 Structured actions: `move_to` (shortest path, fixed N,E,S,W tie-break), `wait`, `acquire` (needs `acquire_ticks` ticks on the
 target), `exit` (needs the target). The validator rejects only rule violations (walls, unreachable cells, off-target acquire,

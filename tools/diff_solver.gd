@@ -22,12 +22,12 @@ func _init() -> void:
 			skipped += 1
 			continue
 		var sv = Solver.solve(m, [], 400000)
-		var ok: bool = (sv["solved"] == r["solved"]) and (not r["solved"] or sv["ticks"] == r["ticks"])
+		var ok: bool = (sv["solved"] == r["solved"]) and (not r["solved"] or sv["ticks"] == r["ticks"]) and (r["solved"] or sv["status"] == "exhausted")
 		if ok:
 			agree += 1
 		else:
-			bad.append("seed %d: ref solved=%s ticks=%d | solver solved=%s ticks=%d exhausted=%s noisemakers=%d" % [s, r["solved"], r["ticks"], sv["solved"], sv["ticks"], sv.get("exhausted"), m.noisemakers])
-	print("agree=%d mismatches=%d skipped=%d" % [agree, bad.size(), skipped])
+			bad.append("seed %d: ref solved=%s ticks=%d | solver solved=%s ticks=%d status=%s noisemakers=%d" % [s, r["solved"], r["ticks"], sv["solved"], sv["ticks"], sv.get("status"), m.noisemakers])
+	print("agree=%d mismatches=%d skipped=%d (first_seed=%d count=%d)" % [agree, bad.size(), skipped, first, n])
 	for b in bad.slice(0, 12):
 		print("  ", b)
 	quit()

@@ -25,26 +25,135 @@ const C_PLAYER := Color("5ad1ff")
 const C_PLAN := Color("5ad1ff")
 const C_TEXT := Color("e8eaf0")
 
+const MIN_ZOOM := 1.0
+const MAX_ZOOM := 3.0
+const TAP_SLOP := 14.0   # px a finger may wobble and still count as a tap
+
+var zoom := 1.0                  # 1.0 = whole map fits; > 1 magnifies for precise taps
+var pan := Vector2.ZERO          # screen-space offset of the magnified map (always clamped)
+var _press_pos := Vector2.ZERO
+var _pressing := false
+var _dragged := false
+var _touches := {}               # finger index -> position (multi-touch pinch)
+var _pinch_start_dist := 0.0
+var _pinch_start_zoom := 1.0
+var _pinching := false
+
 func set_mission(m) -> void:
 	mission = m
+	reset_view()
 	queue_redraw()
+
+func reset_view() -> void:
+	zoom = 1.0
+	pan = Vector2.ZERO
+	_touches.clear()
+	_pinching = false
+	_pressing = false
+	queue_redraw()
+
+## Base cell size at zoom 1 (map fits the control).
+func base_cell_px() -> float:
+	var g = mission.grid
+	return maxf(1.0, floorf(minf(size.x / g.width, size.y / g.height)))
+
+func _clamp_pan() -> void:
+	var g = mission.grid
+	var map_size := Vector2(g.width, g.height) * base_cell_px() * zoom
+	for axis in 2:
+		if map_size[axis] <= size[axis]:
+			pan[axis] = 0.0   # the map fits on this axis: keep it centred
+		else:
+			var slack: float = (map_size[axis] - size[axis]) / 2.0
+			pan[axis] = clampf(pan[axis], -slack, slack)   # never let the map be dragged out of reach
 
 func _layout() -> void:
 	if mission == null:
 		return
 	var g = mission.grid
-	cell_px = floorf(minf(size.x / g.width, size.y / g.height))
-	origin = Vector2((size.x - cell_px * g.width) / 2.0, (size.y - cell_px * g.height) / 2.0)
+	clip_contents = true
+	_clamp_pan()
+	cell_px = base_cell_px() * zoom
+	origin = Vector2((size.x - cell_px * g.width) / 2.0, (size.y - cell_px * g.height) / 2.0) + pan
+
+## Screen position -> map cell (may be out of bounds).
+func cell_at(pos: Vector2) -> Vector2i:
+	_layout()
+	var p: Vector2 = (pos - origin) / cell_px
+	return Vector2i(floori(p.x), floori(p.y))
+
+## Zoom by `factor` keeping the map point under `anchor` (screen position) fixed.
+func zoom_at(anchor: Vector2, factor: float) -> void:
+	if mission == null:
+		return
+	_layout()
+	var before: Vector2 = (anchor - origin) / cell_px   # map coordinates (in cells) under the anchor
+	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	cell_px = base_cell_px() * zoom
+	var g = mission.grid
+	var centred := Vector2((size.x - cell_px * g.width) / 2.0, (size.y - cell_px * g.height) / 2.0)
+	pan = anchor - before * cell_px - centred
+	_clamp_pan()
+	queue_redraw()
+
+func pan_by(delta: Vector2) -> void:
+	if mission == null:
+		return
+	pan += delta
+	_clamp_pan()
+	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
 	if mission == null:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_layout()
-		var p: Vector2 = (event.position - origin) / cell_px
-		var c := Vector2i(floori(p.x), floori(p.y))
-		if mission.grid.in_bounds(c):
-			cell_clicked.emit(c)
+	# --- multi-touch pinch (two fingers) ---
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		if _touches.size() == 2:
+			var pts: Array = _touches.values()
+			_pinch_start_dist = maxf(1.0, (pts[0] - pts[1]).length())
+			_pinch_start_zoom = zoom
+			_pinching = true
+			_pressing = false   # a pinch is never a tap
+		elif _touches.size() < 2 and _pinching and _touches.is_empty():
+			_pinching = false
+		return
+	if event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		if _touches.size() == 2 and _pinching:
+			var pts2: Array = _touches.values()
+			var mid: Vector2 = (pts2[0] + pts2[1]) / 2.0
+			var dist: float = maxf(1.0, (pts2[0] - pts2[1]).length())
+			var target: float = clampf(_pinch_start_zoom * dist / _pinch_start_dist, MIN_ZOOM, MAX_ZOOM)
+			zoom_at(mid, target / zoom)
+			pan_by(event.relative / 2.0)
+		return
+	# --- mouse (and touch emulated as mouse): tap vs drag ---
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			zoom_at(event.position, 1.15)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			zoom_at(event.position, 1.0 / 1.15)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_pressing = not _pinching
+				_dragged = false
+				_press_pos = event.position
+			else:
+				var was_tap := _pressing and not _dragged and not _pinching
+				_pressing = false
+				if was_tap:
+					var c := cell_at(event.position)
+					if mission.grid.in_bounds(c):
+						cell_clicked.emit(c)
+	elif event is InputEventMouseMotion and _pressing and not _pinching:
+		if not _dragged and (event.position - _press_pos).length() > TAP_SLOP:
+			_dragged = true
+		if _dragged:
+			pan_by(event.relative)   # only has an effect while zoomed in; the map is clamped otherwise
 
 func _rect(c: Vector2i) -> Rect2:
 	return Rect2(origin + Vector2(c) * cell_px, Vector2(cell_px, cell_px))

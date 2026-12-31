@@ -45,6 +45,8 @@ func _contrast() -> void:
 		["success text on sheet", Main.C_GOOD, Main.C_PANEL, 4.5],
 		["failure text on sheet", Main.C_BAD, Main.C_PANEL, 4.5],
 		["banner text on error banner", Main.C_TEXT, Main.C_BANNER, 4.5],
+		["EXECUTE text on accent", Main.C_TEXT, Main.C_ACCENT, 4.5],
+		["EXECUTE text on accent (hover/pressed)", Main.C_TEXT, Main.C_ACCENT_HOVER, 4.5],
 		["board text", Board.C_TEXT, floor_c, 4.5],
 		["entry label", Board.C_PLAYER, floor_c, 4.5],
 		["guard glyph", Board.C_GUARD, floor_c, 3.0],

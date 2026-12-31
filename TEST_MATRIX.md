@@ -1,0 +1,48 @@
+# Perfect Heist — Test Matrix
+
+**Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
+**One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board>`.
+`run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **782 checks, 0 failed, exit 0.**
+
+## Suites
+
+| Suite (file) | Workstream | Checks | Time | What it proves | Independent oracle / negative control |
+|---|---|---|---|---|---|
+| `tests/run_tests.gd` (legacy: pathfinding, vision, guards, detection, validator, determinism, cameras/doors/keys, noisemaker, intel, stars, planner/UI smoke, mobile behaviour) | core | 305 | ~1 min | simulation rules, deterministic replay, mission references, planner, UI flows, lifecycle | reference solutions replayed through the authoritative simulation |
+| `tests/suites/save_suite.gd` | **A** | 94 | <1 s | atomic verified saves; never copy invalid→backup; never delete the primary; future-version lock (byte-for-byte); migrations; per-section validation; banner/retry; debounce | `FaultyFS` injects error/torn/corrupt/crash on any op; **exhaustive crash after each of 14 fs ops**; 25 trials × 8 saves of random faults |
+| `tests/suites/solver_suite.gd` | **B** | 34 | ~90 s | A* == exhaustive BFS on optimal ticks/solvability (plain, banned-cell, unseen variants); replay through simulation; heuristic admissible+consistent; complete & validated noisemaker candidates; status semantics; pinned counter-examples to the old solver | `tests/reference_bfs.gd` shares no solver logic; 8 pinned seeds exercise relaxation; seeds 360/5/8/19/24 are old-solver failures |
+| `tests/suites/schema_suite.gd` | **C** | 174 | ~7 s | strict schema (44 targeted cases + roots), `load_file` failures, 30+ junk plan shapes, 20 junk drafts, **600 mutated missions / 600+ mutated plans / 480 mutated drafts**, UI survives a missing mission | accepted mutants are also built, simulated and searched; every error has code+path+message |
+| `tests/suites/ui_suite.gd` | **D** | 35 | ~3 s | layout audit (85 screens × 5 viewport/scale configs: clipping, overlap, touch ≥56 px, text fit); modal behaviour; cached preview == uncached == authoritative sim (every tick, 24 missions); replay seek/audio sync (300 random seeks); briefing shows learning outcome | **3 injected defects must be reported**; the audit caught a real overflow (D-07) |
+| `tests/suites/board_suite.gd` | **D** | 21 | ~1 s | zoom/pan geometry, anchor stability, clamping, tap vs drag vs wobble, wheel, pinch in/out, no-tap-after-pinch, zoomed tap → exact planner cell | synthetic `InputEvent*` objects |
+| `tests/suites/content_suite.gd` | **E** | 82 | ~7 s | per mission: references reproduce & document their stars; ≥1 reference earns 3★; no duplicates; known failures reproduce their cause; approaches legal & avoid banned cells; `max_stars` and par policy equal solver-derived values; difficulty non-decreasing; campaign gate | data-driven: new missions are covered automatically |
+| `tests/suites/accessibility_suite.gd` | **X** | 16 | <1 s | measured WCAG contrast for 25 pairs; colour-independence properties of the drawing code; audio independence; text-scale range | contrast function checked against 21:1 and 4.48:1; old menu colours must fail AA |
+| `tests/suites/guard_suite.gd` | **G** | 21 | <1 s | repeated detection, multiple guards, overlapping distractions, noise vs lost sight, patrol recovery, unreachable targets, shared tiles; **random-play invariant fuzz** (1,418 ticks, 250 detour ticks, 0 violations) and determinism | two identical random runs must produce identical traces |
+
+## Tools (evidence generators, not part of the regression run)
+`tools/diff_solver.gd -- <first> <count>` (large differential run; last: seeds 100–249 → 145 compared, **0 mismatches**), `tools/analyze.gd <mission>
+[--write-par] [--write-refs]`, `tools/mission_report.gd`, `tools/mobile_shot.gd` (screenshots), `tools/make_icon.gd`, `tools/android/*`.
+
+## Coverage by risk (what each defect class is protected by)
+
+| Risk | Protected by |
+|---|---|
+| Lose progress on a failed/interrupted write | save_suite: crash-point enumeration + random faults |
+| Corrupt/old/future save | save_suite: corrupt primary, backup, future, migration, partial sections |
+| Wrong "optimal"/"unsolvable" claim | solver_suite differential + status semantics; mission tests require `exhausted` for expected-unsolvable |
+| Crash on bad mission/plan/draft | schema_suite targeted + generated malformed input |
+| Content that drifts (par, stars, references) | content_suite (derived from the solver, not asserted by hand) |
+| UI clipped / overlapping / unreachable | ui_suite layout audit (+ negative controls) |
+| Imprecise taps | board_suite |
+| Replay audio out of sync | ui_suite seek tests |
+| Low contrast / colour-only info | accessibility_suite |
+| Guard state-machine corruption | guard_suite invariant fuzz |
+
+## Known gaps (explicit)
+* **No device or emulator tests.** Gesture feel, performance, fonts, safe-area insets, `NOTIFICATION_APPLICATION_PAUSED` / back-button on real Android
+  are exercised only by synthetic events/notifications on desktop.
+* The 5 viewport configs are headless layouts; no GPU rendering is asserted. Screenshots are reviewed by eye only.
+* The reference search caps at 400 k states; 3–5 of every ~60 generated missions are skipped as "reference incomplete" (counted, not hidden).
+* Generated missions are small (≤ 7×5) so exhaustive search is feasible; real missions (22×8) are validated against stored references and by A* only.
+* No colour-vision simulation, no screen-reader test, no localisation test, no memory/battery profile.
+* The engine's "ObjectDB instances leaked at exit" *warning* is printed at the end of headless runs (test nodes alive at `quit`); it is a warning, not an error.

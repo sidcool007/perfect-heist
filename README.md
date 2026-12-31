@@ -4,12 +4,12 @@ Offline-first tactical heist planning puzzle (Godot 4.3 / GDScript). Plan a rout
 Design source: the Perfect Heist GDD; decisions in [SSOT.md](SSOT.md).
 
 ## Status
-Milestones 1-3 of the GDD are implemented in a playable prototype: tick-based stealth simulation with guards that freeze, investigate and resume patrol, planner UI with execution
-playback and debrief, cameras, doors, keycards, a noisemaker, and four solver-validated missions. 246 headless checks pass. UI was checked by
-rendered screenshots (`docs/screenshots/`), **not** by human playtesting, so enjoyment/readability are unproven. Not built:
-intelligence points, contingency experiment (M4), audio, campaign/saves, Android export. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Playable prototype with four solver-validated missions, a mobile-first landscape UI (pinch-zoom board), versioned crash-safe saves, strict input
+validation, and a measured pre-playtest audit. **Not yet run on a real Android device** and **not human-playtested**; see
+[PRE_PLAYTEST_READINESS_AUDIT.md](PRE_PLAYTEST_READINESS_AUDIT.md) for the verdict and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for what is left.
 
 ![Planning on a phone-sized screen](docs/screenshots/phone_plan.png)
+![Zoomed board for precise taps](docs/screenshots/phone_zoom.png)
 ![Debrief sheet](docs/screenshots/phone_result.png)
 ![Campaign](docs/screenshots/phone_menu.png)
 
@@ -31,6 +31,10 @@ Sideload with `adb install build/perfect-heist-debug.apk` or copy it to the phon
 **Status: built, signature-verified (v2) and boot-tested from exported data on desktop; NOT yet run on a real Android device.**
 APKs are v2-signed only (Android 7.0+/API 24+); the debug key is for testing, not for the Play Store. If you have a real
 Android SDK, point Godot at it instead and skip the shim (you then get v1-v3 signing and older-device support).
+
+## Audit documents
+[PRE_PLAYTEST_READINESS_AUDIT](PRE_PLAYTEST_READINESS_AUDIT.md) · [GAME_DESIGN_AUDIT](GAME_DESIGN_AUDIT.md) · [UI_UX_AUDIT](UI_UX_AUDIT.md) ·
+[RELEASE_READINESS](RELEASE_READINESS.md) · [TEST_MATRIX](TEST_MATRIX.md) · [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md)
 
 ## Run the tests
 ```

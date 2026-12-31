@@ -1,5 +1,19 @@
 # Changelog — Perfect Heist
 
+## 0.8.0 — Pre-playtest hardening (branch `audit/pre-playtest-hardening`)
+Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`, `UI_UX_AUDIT.md`, `RELEASE_READINESS.md`, `TEST_MATRIX.md`.
+- **A save integrity:** verified atomic saves, no destructive fallbacks, backup only from a valid primary, future-version lock, explicit v1→v2
+  migration, per-section validation, persistent failure banner + Retry, debounced writes. Save format is now version 2.
+- **B solver:** best-cost relaxation, goals returned when popped, complete noisemaker candidates (validated by `Simulation.throw_error`), `Guard.key()`
+  includes detour content, status `solved|exhausted|limit`. Found by differential testing against an independent exhaustive BFS.
+- **C input safety:** `MissionSchema`, strict `Mission.parse/load_file`, total plan/draft validation, structured errors, generated malformed-input tests.
+- **D UI:** scrolling sheets with pinned actions, layout audit with negative controls, cached preview, single replay `seek()` (+ step back), pinch/pan
+  zoom board (D-08), mission-unavailable handling.
+- **E content:** explicit par/star policy (`intended`, `max_stars`), 3★ references for every mission, learning outcome in the briefing. m1 par 40→46,
+  m4 par 47→60 (policy change, documented). m4 `noise_spots` removed (unused).
+- **Accessibility:** explicit palette, measured contrast (25 pairs), accent EXECUTE button.
+- Defects in my own tests fixed (T-01…T-04). **782 checks, 0 failed** (was 309 at the start of the audit).
+
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar
   (72 px targets, 26 px text, big slider grabber), modal sheets (briefing, steps, intel, debrief, settings), toast messages that

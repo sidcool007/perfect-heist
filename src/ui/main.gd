@@ -28,6 +28,8 @@ const C_TEXT_DISABLED := Color("a3adbf")
 const C_GOOD := Color("7CFC9A")
 const C_BAD := Color("ff8a8a")
 const C_BANNER := Color("7a1f1f")
+const C_ACCENT := Color("1f6f46")         # primary action (EXECUTE)
+const C_ACCENT_HOVER := Color("175a39")
 const EDGE := 14           # minimum screen-edge margin so nothing sits under a thumb bezel or rounded corner
 
 enum Mode { MENU, PLAN, RUN, RESULT }
@@ -274,6 +276,15 @@ func _build_game(parent: Control) -> void:
 	top_bar.add_child(steps_btn)
 	exec_btn = _btn("EXECUTE", _execute, 200)
 	exec_btn.name = "ExecuteButton"
+	for state in [["normal", C_ACCENT], ["hover", C_ACCENT_HOVER], ["pressed", C_ACCENT_HOVER], ["focus", C_ACCENT]]:   # the one primary action stands out
+		var asb := StyleBoxFlat.new()
+		asb.bg_color = state[1]
+		asb.set_corner_radius_all(12)
+		asb.content_margin_left = 16
+		asb.content_margin_right = 16
+		asb.content_margin_top = 8
+		asb.content_margin_bottom = 8
+		exec_btn.add_theme_stylebox_override(state[0], asb)
 	top_bar.add_child(exec_btn)
 	edit_btn = _btn("Edit plan", _edit_plan, 190)
 	top_bar.add_child(edit_btn)
@@ -685,11 +696,11 @@ func load_mission(id: String) -> void:
 			save_mgr.clear_draft(id)   # stale draft (mission data changed): drop it rather than crash or mislead
 	menu.visible = false
 	game.visible = true
-	board.set_mission(mission)
+	board.set_mission(mission)   # also resets zoom/pan
 	board.threshold = mission.suspicion_threshold
 	title_label.text = "%d. %s" % [MISSIONS.find(id) + 1, mission.data["name"]]
 	var par := int(mission.data.get("par_ticks", 0))
-	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[color=#b8c4d6]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE.[/i]" % [
+	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[color=#b8c4d6]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE. Pinch (or scroll wheel) to zoom the map for precise taps; drag to pan.[/i]" % [
 		mission.data["name"], mission.data["briefing"], mission.data.get("learning_outcome", ""), mission.data.get("hint", ""), par]
 	_rebuild_toolbar()
 	_edit_plan()
