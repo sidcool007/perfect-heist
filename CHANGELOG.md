@@ -14,7 +14,11 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
 - **Accessibility:** explicit palette, measured contrast (25 pairs), accent EXECUTE button.
 - **Campaign (E-03/E-04):** new mission *m1b The Archive* (locked door + keycard only); intel moved from Back Office to the Vault; order is now
   m1 → m1b → m2 → m4 → m3; teaching-order and effort-monotonicity are tested.
-- Defects in my own tests fixed (T-01…T-04). **835 checks, 0 failed** (was 309 at the start of the audit).
+- **E-05/E-09:** cameras accept `panels`; Back Office and The Vault get a second (key-room) panel found by solver scan; par slack = max(4, 10 %).
+  The Vault: key-room panel = 3★ route (51 ticks), obvious lobby panel = valid 2★ route (75). Par: m1 47, m1b 46, m2 50, m4 62, m3 57.
+- **Presentation:** actors glide between ticks (+ Reduce motion setting), red rings on the detection/contact tick, press highlight, toast moved off the map,
+  "How to play" sheet, menu shows total stars and what each mission teaches, 80 px buttons (audit floor 72 px). Guards-warning-guards (G-05) deliberately deferred.
+- Defects in my own tests fixed (T-01…T-04). **918 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

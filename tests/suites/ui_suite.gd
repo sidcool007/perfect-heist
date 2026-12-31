@@ -17,6 +17,7 @@ func run(runner) -> void:
 	print("UI layout audit + preview + replay (workstream D)")
 	_preview_equivalence()
 	await _briefing_shows_learning_outcome()
+	await _presentation()
 	await _replay_seek()
 	await _layout_audit()
 
@@ -67,8 +68,8 @@ func _audit(main, vp: Vector2, state: String) -> Array:
 		fixed.append(c)
 		if not bounds.encloses(r):
 			problems.append("%s: %s clipped/off-screen %s vs viewport %s" % [state, _label_of(c), r, vp])
-		if c is BaseButton and (r.size.y < 56 or r.size.x < 56):
-			problems.append("%s: %s touch target too small %s" % [state, _label_of(c), r.size])
+		if c is BaseButton and (r.size.y < 72 or r.size.x < 72):
+			problems.append("%s: %s touch target below the 72 px floor (about 7 mm) %s" % [state, _label_of(c), r.size])
 		if c is Slider and r.size.y < 40:
 			problems.append("%s: slider %s too thin %s" % [state, c.name, r.size])
 		if c is Button and not (c is OptionButton) and r.size.x + 1.0 < c.get_minimum_size().x:
@@ -127,7 +128,7 @@ func _layout_audit() -> void:
 			await _settle()
 			all_problems.append_array(_audit(main, vp, "%s %s plan" % [tag, mid]))
 			audits += 1
-			for page in [["steps", "Your plan"], ["intel", "Intelligence"], ["briefing", "Briefing"]]:
+			for page in [["steps", "Your plan"], ["intel", "Intelligence"], ["briefing", "Briefing"], ["help", "How to play"]]:
 				main._refresh_steps()
 				main._show_page(page[0], page[1])
 				await _settle()
@@ -247,7 +248,7 @@ func _audit_selftest(main) -> void:
 	tiny.size = Vector2(20, 20)
 	await _settle()
 	var p3 := _audit(main, vp, "selftest-tiny")
-	t.check(p3.any(func(x): return x.contains("too small")), "negative control: a sub-56px touch target is reported")
+	t.check(p3.any(func(x): return x.contains("72 px floor")), "negative control: a sub-72px touch target is reported")
 	main.game.remove_child(tiny)
 	tiny.queue_free()
 	await _settle()
@@ -418,3 +419,59 @@ func _audible_behind(events: Array, i: int) -> int:
 
 func Sfx_name(e: Dictionary) -> String:
 	return preload("res://src/app/sfx.gd").sound_for(e["type"])
+
+func _presentation() -> void:
+	var main = load("res://src/ui/main.tscn").instantiate()
+	main.save_path = "user://present_%d.json" % OS.get_process_id()
+	t.root.add_child(main)
+	await _settle()
+	# --- menu: progress summary + what each mission teaches + how-to-play
+	t.check(main.stars_summary.text == "Stars: 0 / 15", "menu shows total stars (%s)" % main.stars_summary.text)
+	var card: Button = main.menu_list.get_node("Mission_m1_gallery")
+	t.check(card.text.contains("Study a guard") or card.text.split("\n").size() >= 3, "mission card shows what it teaches")
+	main._show_page("help", "How to play")
+	t.check(main.sheet_open() and main.HELP_TEXT.contains("Pinch") and main.HELP_TEXT.contains("EXECUTE") and main.HELP_TEXT.contains("3 stars") and main.HELP_TEXT.contains("D door"), "help sheet explains goal, symbols, guards, stars and zoom")
+	main._close_sheet()
+	# --- smooth playback glides only during continuous play, and never with reduce-motion
+	main.load_mission("m1_gallery")
+	main._close_sheet()
+	for a in main.mission.data["reference_solutions"][0]["actions"]:
+		main.planner.try_append(a)
+	main._refresh_plan()
+	main._execute()
+	main.paused = true
+	main.seek(10.5, true, true)
+	t.check(is_equal_approx(main.board.blend, 0.5) and not main.board.prev_view.is_empty(), "continuous playback blends halfway between ticks (blend %.2f)" % main.board.blend)
+	main.seek(10.5, false, false)
+	t.check(main.board.blend == 1.0 and main.board.prev_view.is_empty(), "jumps and steps snap (no gliding)")
+	main.save_mgr.set_setting("reduce_motion", true)
+	main.seek(12.5, true, true)
+	t.check(main.board.blend == 1.0, "reduce-motion disables gliding even during playback")
+	main.save_mgr.set_setting("reduce_motion", false)
+	# --- the detection moment is ringed
+	main.load_mission("m4_loading_dock")
+	main._close_sheet()
+	main.planner.clear()
+	for a in main.mission.data["known_failures"][0]["actions"]:
+		main.planner.try_append(a)
+	main._refresh_plan()
+	main._execute()
+	main.seek(1.0e9, true)
+	var det := -1
+	for e in main.result["events"]:
+		if e["type"] == "detected" or e["type"] == "contact":
+			det = int(e["tick"])
+	t.check(det >= 0 and main._alert_cells_at(det + 1).size() >= 1 and main._alert_cells_at(det + 1)[0] == main.result["trace"][det + 1]["player"], "the detection tick rings the player's cell (tick %d)" % det)
+	t.check(main._alert_cells_at(det).is_empty() and main._alert_cells_at(0).is_empty(), "no ring on other ticks")
+	main.seek(float(det + 1), false)
+	t.check(not main.board.alert_cells.is_empty(), "seeking to the detection moment puts the ring on the board")
+	main.seek(float(maxi(det - 3, 0)), false)
+	t.check(main.board.alert_cells.is_empty(), "moving away from it clears the ring")
+	# --- the toast sits above the bottom bar, not over the map
+	main._say("hello")
+	await _settle()
+	t.check(main.toast.get_global_rect().position.y > main.top_bar.get_global_rect().end.y + 40, "toast no longer overlays the top of the map")
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(main.save_path + suffix)
+	main.queue_free()
+	await _settle(2)

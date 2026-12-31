@@ -229,7 +229,7 @@ static func _validate_camera(c: Variant, path: String, grid: Variant, ids: Dicti
 	if not (c is Dictionary):
 		errs.append(_e("E_FIELD_TYPE", path, "Each camera must be an object."))
 		return
-	_check_keys(c, ["id", "pos", "facings", "hold", "range", "panel"], path, errs)
+	_check_keys(c, ["id", "pos", "facings", "hold", "range", "panel", "panels"], path, errs)
 	_reg_id(c, path, ids, errs)
 	var pos: Variant = as_cell(c.get("pos"))
 	if pos == null:
@@ -246,12 +246,39 @@ static func _validate_camera(c: Variant, path: String, grid: Variant, ids: Dicti
 				errs.append(_e("E_FIELD_RANGE", "%s.facings[%d]" % [path, i], "A facing must be one of [0,-1], [1,0], [0,1], [-1,0]."))
 	_need_int(c, "hold", 1, 20, path, errs, true)
 	_need_int(c, "range", 1, 20, path, errs, true)
+	if c.has("panel") and c.has("panels"):
+		errs.append(_e("E_FIELD_UNKNOWN", path + ".panels", "Use either 'panel' or 'panels', not both."))
+	var plist: Array = []
 	if c.has("panel"):
-		var pn: Variant = as_cell(c["panel"])
+		plist = [c["panel"]]
+	elif c.has("panels"):
+		if not (c["panels"] is Array) or c["panels"].is_empty() or c["panels"].size() > 4:
+			errs.append(_e("E_FIELD_TYPE", path + ".panels", "'panels' must be a list of 1-4 [x, y] cells."))
+		else:
+			plist = c["panels"]
+	for i in plist.size():
+		var key := "%s.panel" % path if c.has("panel") else "%s.panels[%d]" % [path, i]
+		var pn: Variant = as_cell(plist[i])
 		if pn == null:
-			errs.append(_e("E_COORD_TYPE", path + ".panel", "Camera 'panel' must be [x, y] whole numbers."))
+			errs.append(_e("E_COORD_TYPE", key, "Camera panel must be [x, y] whole numbers."))
 		elif grid != null and not _cell_ok(grid, pn, true):
-			errs.append(_e("E_COORD_BLOCKED", path + ".panel", "Camera panel (%d,%d) must be a walkable tile inside the map." % [pn.x, pn.y]))
+			errs.append(_e("E_COORD_BLOCKED", key, "Camera panel (%d,%d) must be a walkable tile inside the map." % [pn.x, pn.y]))
+
+## Panel cells declared for a camera definition (either `panel` or `panels`), as Vector2i. Total over malformed data.
+static func panel_cells(cd: Variant) -> Array:
+	var out: Array = []
+	if not (cd is Dictionary):
+		return out
+	var raw: Array = []
+	if cd.get("panels") is Array:
+		raw = cd["panels"]
+	elif cd.has("panel"):
+		raw = [cd["panel"]]
+	for pc in raw:
+		var c: Variant = as_cell(pc)
+		if c != null:
+			out.append(c)
+	return out
 
 static func _validate_intel(intel: Variant, ids: Dictionary, errs: Array) -> void:
 	if not (intel is Dictionary):

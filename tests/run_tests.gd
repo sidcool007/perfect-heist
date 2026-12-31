@@ -467,9 +467,17 @@ func test_stars() -> void:
 			var rr := Executor.run(m, Plan.from_array(ref["actions"]))
 			check(rr["rating"]["stars"] >= 1 and rr["rating"]["completed"], "%s: reference '%s' earns >= 1 star" % [id, ref["name"]])
 			check(rr["rating"]["stars"] == 1 + (1 if rr["rating"]["unseen"] else 0) + (1 if rr["rating"]["unseen"] and rr["ticks"] <= m.data["par_ticks"] else 0), "%s: star arithmetic consistent for '%s'" % [id, ref["name"]])
+	# Speed can never buy stars: across ALL missions, every reference route that was seen earns exactly 1 star however fast it is.
+	var seen_refs := 0
+	for mid in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
+		var mm = Mission.load_file("res://missions/%s.json" % mid)
+		for ref in mm.data["reference_solutions"]:
+			var rr := Executor.run(mm, Plan.from_array(ref["actions"]))
+			if not rr["rating"]["unseen"]:
+				seen_refs += 1
+				check(rr["rating"]["stars"] == 1, "%s: seen route '%s' (%d ticks, within par: %s) earns exactly 1 star" % [mid, ref["name"], rr["ticks"], rr["rating"]["within_par"]])
+	check(seen_refs >= 3, "the campaign contains several seen-but-fast routes to prove the rule (%d)" % seen_refs)
 	var m3 = Mission.load_file("res://missions/m3_vault.json")
-	var fast := Executor.run(m3, Plan.from_array(m3.data["reference_solutions"][0]["actions"]))
-	check(fast["rating"]["stars"] == 1 and not fast["rating"]["unseen"], "m3: fastest route is seen -> only 1 star (speed cannot buy stars)")
 	var bad := Executor.run(m3, Plan.from_array(m3.data["known_failures"][0]["actions"]))
 	check(bad["rating"]["stars"] == 0, "failure earns 0 stars")
 

@@ -35,12 +35,14 @@ not see text rendered differently on a device; the 56 px floor is a *logical* nu
 | ID | Sev | Observation | Status |
 |---|---|---|---|
 | V-01 | P2 | **Map readability:** cells are two flat tones; entry/exit/target/keycard/panel/door are **text labels** (IN, EXIT, $, KEY, P, L) and generic shapes (guard = triangle along its facing, camera = square with a line, player = disc). Readable and not colour-only, but there is no iconography or art direction; labels are small relative to a 46–59 px cell at zoom 1. | Open (art pass) |
-| V-02 | P2 | **Animation:** none. Playback jumps actors cell-to-cell each tick (≈8 ticks/s at "Normal"); there is no interpolation, no motion cue for a guard turning, no highlight on the moment of detection. This likely hurts comprehension of *why* a failure happened (hypothesis). | Open |
+| V-02 | P2 | **Animation / failure legibility:** playback jumped actors cell-to-cell and nothing marked the moment of detection. | **Fixed [T]**: actors glide between ticks during continuous playback (steps/jumps snap), a **Reduce motion** setting disables gliding, and the detection/contact tick draws red rings on the player and the detecting guard/camera joined by a line (`board_suite`, `ui_suite`). Feel on a device [–]. |
 | V-03 | P3 | **Typography:** one family (Godot's bundled Open Sans), sizes 26/32/36 from one theme; hierarchy (title → body → dim) is clear. No custom type. | Accepted |
 | V-04 | P2 | **Hierarchy:** the primary action (EXECUTE) looked identical to every other button. | **Fixed [T]**: accent button, contrast measured (5.10:1 normal, 6.83:1 hover/pressed; the first hover colour I picked measured 3.63:1 and was darkened) |
 | V-05 | P2 | **Consistency:** menu, toolbar, sheets and slider used mismatched default styles on a mid-grey background. | **Fixed**: one explicit palette (`C_*` constants), unified button/panel/slider styles, dark identity background |
-| V-06 | P3 | Toast messages can overlap the top rows of the map for 3.5 s while routing. | Open (low) |
-| V-07 | P3 | Board shows nothing for "where am I allowed to tap" (no cell highlight on hover/press; no preview of the path before committing a move). | Open |
+| V-06 | P3 | Toast messages overlapped the top rows of the map. | **Fixed [T]**: the toast sits above the bottom bar (tested not to overlay the map's top) |
+| V-07 | P3 | No feedback on press. | **Partly fixed [T]**: the pressed cell highlights instantly and clears on release or when the touch becomes a drag. A *path preview before committing* is still not built. |
+| V-08 | P2 | **Onboarding / legibility of symbols:** nothing explained IN/EXIT/$/KEY/L/D/P/C/?, the guard triangle, ! and ?, stars or zoom. | **Fixed [T]**: "How to play" sheet from the menu (goal, planning, symbols, guards, stars, map controls, failure) + learning outcome on each briefing and menu card; the sheet is in the layout audit. Comprehension [–] (needs players). |
+| V-09 | P3 | Menu showed no overall progress. | **Fixed [T]**: "Stars: x / 15", per-mission outcome line. |
 
 ## 3. Touch ergonomics **[M]**
 
@@ -55,8 +57,8 @@ absolute millimetres as ±15 %.
 | 5.5″ 16:9, **scale 1.5** (853×480) | 0.143 | 10.3 mm | **2.7 / 3.1 / 3.6 / 3.6 mm** |
 | 8″ tablet, scale 1.0 (1280×960) | 0.134 | 9.7 mm | 9.8 / 7.5 / 7.5 / 8.2 mm |
 
-* **Buttons** (72 px) are 6.9–7.0 mm on phones at scale 1.0 — **slightly under the usual 7–9 mm / 48 dp guidance** (X-05); the audit's 56 px floor
-  would be ≈ 5.4 mm, which is too low as a *physical* floor. Open: measure on a device and likely raise `BTN_H`.
+* **Buttons** were 72 px = 6.9–7.0 mm on phones at scale 1.0, slightly under the usual 7.6 mm / 48 dp guidance (X-05). They are now **80 px (≈ 7.7–7.8 mm)** and
+  the audit floor is 72 px. Measure on a device to confirm.
 * **Board cells** were the real problem (3–6 mm) → D-08. With 2.4× zoom a 5 mm cell becomes 12 mm, so precise taps are possible at every UI scale.
 * At the maximum UI scale the toolbar still scrolls horizontally; the slider thumb is 56 px (≈ 5.4–8 mm).
 
@@ -70,7 +72,7 @@ Files `tests/suites/accessibility_suite.gd` (16). **Not** a substitute for testi
 | X-02 | P1 | **Colour independence of security information.** | [C] guards = triangle along facing; vision = tint **plus diagonal hatch**; alertness = `!`/`?` glyphs; suspicion = segmented pip meter; cameras `C`, unknown `?`; panels/keys/exit/entry text-labelled; stars `[*]`/`[ ]` text; criteria `[OK]`/`[--]` | **Verified by source inspection [T-string checks]**. **No colour-vision simulation was run [–]** |
 | X-03 | P2 | **Audio independence.** | every event that makes a sound also appears as text in the debrief's key-moment list (0 missing over 3 missions, ≥4 event types); sound off plays nothing | **Verified [T]** |
 | X-04 | P2 | **Text scaling.** | UI scale 0.8–1.5, base 26 px; layout audited at 1.0 and 1.5; board shrink at 1.5 solved by zoom (D-08) | **Verified [T]** |
-| X-05 | P2 | Touch targets borderline physically (§3) | [M] | Open — needs device measurement |
+| X-05 | P2 | Touch targets borderline physically (§3) | [M] | **Mitigated [T]**: buttons raised 72 → 80 px (≈ 7.8 mm on the assumed 6.7″ phone vs the 7.6 mm / 48 dp guidance); the layout audit floor is now 72 px. Real millimetres still need a device [–]. |
 | X-06 | P2 | **Screen readers (TalkBack), focus order, switch access** not addressed or tested; Godot 4.3's Android accessibility support is limited. | [–] | Open / not evaluated |
 | X-07 | P3 | No reduced-motion setting (there is little motion today; add with V-02). | [C] | Open |
 

@@ -7,7 +7,8 @@ var pos := Vector2i.ZERO
 var facings: Array[Vector2i] = []
 var hold := 3
 var vision_range := 6
-var panel := Vector2i(-1, -1)
+var panel := Vector2i(-1, -1)      # first panel (kept for compatibility)
+var panels: Array[Vector2i] = []    # every cell from which this camera can be disabled
 var facing := Vector2i(1, 0)
 var suspicion := 0
 var sees_player := false
@@ -24,10 +25,21 @@ static func create(def: Dictionary):
 		c.facings.append(Vector2i(int(f[0]), int(f[1])))
 	c.hold = maxi(1, int(def.get("hold", 3)))
 	c.vision_range = int(def.get("range", 6))
-	if def.has("panel"):
-		c.panel = Vector2i(int(def["panel"][0]), int(def["panel"][1]))
+	var raw: Array = []
+	if def.get("panels") is Array:
+		raw = def["panels"]
+	elif def.has("panel"):
+		raw = [def["panel"]]
+	for pc in raw:
+		if pc is Array and pc.size() == 2:
+			c.panels.append(Vector2i(int(pc[0]), int(pc[1])))
+	if not c.panels.is_empty():
+		c.panel = c.panels[0]
 	c.facing = c.facings[0]
 	return c
+
+func has_panel_at(cell: Vector2i) -> bool:
+	return panels.has(cell)
 
 func advance() -> void:
 	phase += 1

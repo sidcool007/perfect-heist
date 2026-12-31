@@ -61,9 +61,16 @@ All external mission data passes `MissionSchema.validate()` before any object is
 rejected. Plans/drafts are validated by `PlanValidator.validate_detailed()` which is total over malformed input.
 
 ## Stars and par policy (`tools/analyze.gd --write-par`)
-1★ extract with the target · 2★ also never seen · 3★ also within `par_ticks`. **par = slowest *intended* approach's fastest unseen route + 4.**
+1★ extract with the target · 2★ also never seen · 3★ also within `par_ticks`. **par = slowest *intended* approach's fastest unseen route + max(4 ticks, 10 %).**
 Each `alt_bans` entry declares `intended` and a solver-derived `max_stars`; approaches that cannot be stealthy are *fallbacks* with their true cap.
 Speed cannot buy stars (a seen route earns 1★ however fast). The rule is regression-tested (`content_suite`).
+
+## Cameras and panels
+A camera is disabled permanently by a `disable` action while the player stands on any of its panel cells (`panels`, a list of 1-4 cells; the older single `panel` is still accepted). Panels are drawn as `P`.
+
+## Presentation rules
+Playback glides actors between ticks only during continuous play (never on steps/jumps) and never when **Reduce motion** is on. The tick on which a guard/camera detects or touches
+the player is ringed in red with a line to the detecting watcher. The menu shows total stars and each mission's learning outcome; the *How to play* sheet explains every symbol.
 
 ## Touch input
 The board supports pinch / wheel zoom (1–3×) and drag-pan with clamping; a tap fires on release only if the pointer moved less than 14 px and no

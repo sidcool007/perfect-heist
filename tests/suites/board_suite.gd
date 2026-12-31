@@ -14,6 +14,7 @@ func run(runner) -> void:
 	print("board zoom/pan/tap (touch precision)")
 	_geometry()
 	_gestures()
+	_presentation()
 	await _integration()
 	for b in _boards:
 		b.free()
@@ -200,6 +201,37 @@ func _gestures() -> void:
 	pi._gui_input(e0)
 	pi._gui_input(e1)
 	t.check(pi.zoom < 1.5, "pinching fingers together zooms back out (%.2fx)" % pi.zoom)
+
+func _presentation() -> void:
+	var b := _board()
+	var cur := {"guards": [{"id": "g1", "pos": Vector2i(5, 3), "facing": Vector2i(1, 0), "suspicion": 0, "state": "PATROL"}], "cameras": [], "player": Vector2i(2, 2)}
+	var prev := {"guards": [{"id": "g1", "pos": Vector2i(4, 3), "facing": Vector2i(1, 0), "suspicion": 0, "state": "PATROL"}], "cameras": [], "player": Vector2i(1, 2)}
+	b.view = cur
+	b.prev_view = prev
+	b._layout()
+	b.blend = 1.0
+	t.check(b.actor_center("g1", Vector2i(5, 3)) == b._center(Vector2i(5, 3)), "blend 1 snaps to the current cell")
+	b.blend = 0.5
+	var mid: Vector2 = b.actor_center("g1", Vector2i(5, 3))
+	t.check(mid.is_equal_approx((b._center(Vector2i(4, 3)) + b._center(Vector2i(5, 3))) / 2.0), "blend 0.5 sits exactly between the previous and current cell")
+	t.check(b.actor_center("", Vector2i(2, 2), true).is_equal_approx((b._center(Vector2i(1, 2)) + b._center(Vector2i(2, 2))) / 2.0), "the player glides too")
+	t.check(b.actor_center("ghost", Vector2i(7, 1)) == b._center(Vector2i(7, 1)), "an actor with no previous position just snaps (no crash)")
+	b.blend = 0.0
+	t.check(b.actor_center("g1", Vector2i(5, 3)) == b._center(Vector2i(4, 3)), "blend 0 shows the previous cell")
+	b.prev_view = {}
+	b.blend = 0.3
+	t.check(b.actor_center("g1", Vector2i(5, 3)) == b._center(Vector2i(5, 3)), "without a previous snapshot nothing glides")
+	# instant press feedback, cleared on release and when the touch becomes a drag
+	var p := _center_of(b, Vector2i(3, 2))
+	_press(b, p)
+	t.check(b.press_cell == Vector2i(3, 2), "pressing a cell highlights it immediately")
+	_release(b, p)
+	t.check(b.press_cell == Vector2i(-1, -1), "the highlight clears on release")
+	b.zoom_at(Vector2(800, 250), 2.0)
+	_press(b, Vector2(800, 250))
+	_move(b, Vector2(700, 250), Vector2(-100, 0))
+	t.check(b.press_cell == Vector2i(-1, -1), "the highlight clears when the touch turns into a drag")
+	_release(b, Vector2(700, 250))
 
 func _integration() -> void:
 	var main = load("res://src/ui/main.tscn").instantiate()

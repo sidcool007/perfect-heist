@@ -8,9 +8,10 @@ Playable prototype with four solver-validated missions, a mobile-first landscape
 validation, and a measured pre-playtest audit. **Not yet run on a real Android device** and **not human-playtested**; see
 [PRE_PLAYTEST_READINESS_AUDIT.md](PRE_PLAYTEST_READINESS_AUDIT.md) for the verdict and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for what is left.
 
-![Planning on a phone-sized screen](docs/screenshots/phone_plan.png)
-![Zoomed board for precise taps](docs/screenshots/phone_zoom.png)
-![Debrief sheet](docs/screenshots/phone_result.png)
+![Menu with progress and lessons](docs/screenshots/phone_menu.png)
+![Planning, with pinch-zoom for precise taps](docs/screenshots/phone_zoom.png)
+![The detection moment, ringed](docs/screenshots/phone_alert.png)
+![How to play](docs/screenshots/phone_help.png)
 ![Campaign](docs/screenshots/phone_menu.png)
 
 ## Play (mobile-first, landscape)

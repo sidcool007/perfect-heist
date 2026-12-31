@@ -3,6 +3,7 @@
 extends Control
 
 const Vision = preload("res://src/sim/vision.gd")
+const MissionSchema = preload("res://src/sim/mission_schema.gd")
 
 signal cell_clicked(cell: Vector2i)
 
@@ -29,6 +30,10 @@ const MIN_ZOOM := 1.0
 const MAX_ZOOM := 3.0
 const TAP_SLOP := 14.0   # px a finger may wobble and still count as a tap
 
+var prev_view: Dictionary = {}    # previous tick's positions: actors glide from these to `view` while blend < 1
+var blend := 1.0                 # 0..1 progress between prev_view and view (1 = snap; reduce-motion keeps it at 1)
+var alert_cells: Array = []      # cells to ring in red at a detection/contact moment (set by the replay)
+var press_cell := Vector2i(-1, -1)   # cell under a finger that is currently down (instant tap feedback)
 var zoom := 1.0                  # 1.0 = whole map fits; > 1 magnifies for precise taps
 var pan := Vector2.ZERO          # screen-space offset of the magnified map (always clamped)
 var _press_pos := Vector2.ZERO
@@ -142,9 +147,14 @@ func _gui_input(event: InputEvent) -> void:
 				_pressing = not _pinching
 				_dragged = false
 				_press_pos = event.position
+				var pc := cell_at(event.position)
+				press_cell = pc if mission.grid.in_bounds(pc) and _pressing else Vector2i(-1, -1)
+				queue_redraw()
 			else:
 				var was_tap := _pressing and not _dragged and not _pinching
 				_pressing = false
+				press_cell = Vector2i(-1, -1)
+				queue_redraw()
 				if was_tap:
 					var c := cell_at(event.position)
 					if mission.grid.in_bounds(c):
@@ -152,11 +162,29 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _pressing and not _pinching:
 		if not _dragged and (event.position - _press_pos).length() > TAP_SLOP:
 			_dragged = true
+			press_cell = Vector2i(-1, -1)   # it became a drag: no tap highlight
 		if _dragged:
 			pan_by(event.relative)   # only has an effect while zoomed in; the map is clamped otherwise
 
 func _rect(c: Vector2i) -> Rect2:
 	return Rect2(origin + Vector2(c) * cell_px, Vector2(cell_px, cell_px))
+
+## Screen centre of an actor: gliding between its previous and current cell while blend < 1.
+func actor_center(id: String, cell: Vector2i, is_player := false) -> Vector2:
+	var cur := _center(cell)
+	if blend >= 1.0 or prev_view.is_empty():
+		return cur
+	var prev_cell: Variant = null
+	if is_player:
+		prev_cell = prev_view.get("player")
+	else:
+		for key in ["guards", "cameras"]:
+			for w in prev_view.get(key, []):
+				if w["id"] == id:
+					prev_cell = w["pos"]
+	if prev_cell == null:
+		return cur
+	return _center(prev_cell).lerp(cur, clampf(blend, 0.0, 1.0))
 
 func _center(c: Vector2i) -> Vector2:
 	return origin + (Vector2(c) + Vector2(0.5, 0.5)) * cell_px
@@ -204,8 +232,7 @@ func _draw() -> void:
 					draw_rect(_rect(c).grow(-cell_px * 0.12), Color("a33"), true)
 					_label(c, "L", C_TEXT)
 	for cd in mission.data.get("cameras", []):
-		if cd.has("panel"):
-			var pc := Vector2i(int(cd["panel"][0]), int(cd["panel"][1]))
+		for pc in MissionSchema.panel_cells(cd):
 			draw_rect(_rect(pc).grow(-cell_px * 0.2), Color("ff6b6b"), false, 2.0)
 			_label(pc, "P", C_CAM)
 	# plan polyline
@@ -234,14 +261,25 @@ func _draw() -> void:
 			draw_arc(_center(gd["pos"]), cell_px * 0.34, 0, TAU, 20, C_GUARD, 2.0)
 			_label(gd["pos"], "?", C_GUARD)
 			continue
-		_draw_actor(gd["pos"], gd["facing"], C_GUARD, true)
+		_draw_actor(actor_center(gd["id"], gd["pos"]), gd["facing"], C_GUARD, true)
 		_draw_meter(gd["pos"], gd["suspicion"])
 		var st: String = gd.get("state", "PATROL")
 		if st != "PATROL":   # glyph as well as colour: ! = staring at you, ? = going to look
 			var f := ThemeDB.fallback_font
 			draw_string(f, _center(gd["pos"]) + Vector2(cell_px * 0.1, -cell_px * 0.5), "!" if st == "SUSPICIOUS" else "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(cell_px * 0.7), Color.WHITE)
 	if show_player and view.has("player"):
-		_draw_actor(view["player"], Vector2i.ZERO, C_PLAYER, false)
+		_draw_actor(actor_center("", view["player"], true), Vector2i.ZERO, C_PLAYER, false)
+	_draw_overlays()
+
+func _draw_overlays() -> void:
+	if press_cell != Vector2i(-1, -1) and mission.grid.in_bounds(press_cell):
+		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.22))
+		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.9), false, 2.0)
+	if alert_cells.size() >= 1:   # detection / contact moment: ring the cells involved and join them with a line
+		for c in alert_cells:
+			draw_arc(_center(c), cell_px * 0.62, 0, TAU, 28, Color("ff4d4d"), 4.0)
+		if alert_cells.size() >= 2:
+			draw_line(_center(alert_cells[0]), _center(alert_cells[1]), Color("ff4d4d"), 3.0)
 
 func _range_of(id: String) -> int:
 	for gd in mission.data.get("guards", []):
@@ -259,8 +297,7 @@ func _draw_vision(w: Dictionary, rng: int, col: Color) -> void:
 		# diagonal hatch so coverage is visible without colour
 		draw_line(r.position + Vector2(0, r.size.y), r.position + Vector2(r.size.x, 0), Color(1, 1, 1, 0.18), 1.0)
 
-func _draw_actor(c: Vector2i, facing: Vector2i, col: Color, is_guard: bool) -> void:
-	var ctr := _center(c)
+func _draw_actor(ctr: Vector2, facing: Vector2i, col: Color, is_guard: bool) -> void:
 	var r := cell_px * 0.34
 	if is_guard:
 		var f := Vector2(facing) if facing != Vector2i.ZERO else Vector2(1, 0)

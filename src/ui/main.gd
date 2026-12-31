@@ -11,11 +11,11 @@ const Board = preload("res://src/ui/board.gd")
 
 const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
 const PREVIEW_MAX := 90
-const BTN_H := 72          # touch target height (logical px at 1280x720, roughly 8 mm on a typical phone)
+const BTN_H := 80          # touch target height (logical px at 1280x720, roughly 8 mm on a typical phone)
 const FONT := 26
-const TOP_H := 80
-const BOTTOM_PLAN := 190
-const BOTTOM_OTHER := 110
+const TOP_H := 88
+const BOTTOM_PLAN := 208
+const BOTTOM_OTHER := 120
 # Explicit palette (the accessibility suite measures contrast from these exact values).
 const C_BG := Color("14161c")
 const C_PANEL := Color("1b1d24")
@@ -32,7 +32,10 @@ const C_ACCENT := Color("1f6f46")         # primary action (EXECUTE)
 const C_ACCENT_HOVER := Color("175a39")
 const EDGE := 14           # minimum screen-edge margin so nothing sits under a thumb bezel or rounded corner
 
+const HELP_TEXT := "[b]Goal[/b]  Take the target ($) and leave through EXIT without being seen.\n\n[b]Plan, then watch[/b]  Drag the slider to study where guards and cameras will be at each tick. Tap the map to add moves; the bottom bar adds waits, the keycard, camera shut-offs, a noisemaker and intel. Press EXECUTE and watch the plan run. Nothing is random: the same plan always gives the same result.\n\n[b]Map symbols[/b]  IN entry   EXIT exit   $ target   KEY keycard   L locked door (needs the key)   D door (blocks sight)   P camera panel   C camera   ? unknown (spend intel to learn it)\n\n[b]Guards[/b]  A triangle is a guard, pointing the way it faces. The tinted, hatched area is what it can see; walls and doors block sight. Suspicion pips fill while you are seen and a full meter ends the mission. ! means a guard is staring at you; ? means one is going to look at where it last saw you.\n\n[b]Stars[/b]  1 star: finish. 2 stars: never be seen. 3 stars: never be seen and finish within the par time.\n\n[b]Map controls[/b]  Pinch (or scroll wheel) to zoom for precise taps, drag to pan.\n\n[b]When it goes wrong[/b]  The debrief explains the cause, and you can tap a key moment to watch it with the guard and you ringed in red."
+
 enum Mode { MENU, PLAN, RUN, RESULT }
+
 
 var save_path := "user://perfect_heist_save.json"   # tests override before add_child
 var save_fs = null                                    # tests inject a fault-injecting filesystem
@@ -56,6 +59,7 @@ var save_banner: PanelContainer
 var save_banner_label: Label
 var save_retry_btn: Button
 var save_status: Label
+var stars_summary: Label
 
 # containers
 var safe_margin: MarginContainer
@@ -94,6 +98,7 @@ var event_list: ItemList
 var next_btn: Button
 var scale_slider: HSlider
 var sound_check: CheckBox
+var motion_check: CheckBox
 var speed_pick: OptionButton
 
 func _ready() -> void:
@@ -226,11 +231,21 @@ func _build_menu(parent: Control) -> void:
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(titles)
 	titles.add_child(_label("PERFECT HEIST", 44))
-	titles.add_child(_label("Every move is planned. Nothing goes as planned."))
+	var tagline := _label("Every move is planned. Nothing goes as planned.")
+	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps instead of widening the header on narrow screens
+	tagline.custom_minimum_size = Vector2(120, 0)
+	titles.add_child(tagline)
 	save_status = _label("")
 	save_status.add_theme_color_override("font_color", C_TEXT_DIM)
 	titles.add_child(save_status)
-	head.add_child(_btn("Settings", func(): _show_page("settings", "Settings"), 190))
+	stars_summary = _label("")
+	titles.add_child(stars_summary)
+	var help_btn := _btn("How to play", func(): _show_page("help", "How to play"), 220)
+	help_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(help_btn)
+	var settings_btn := _btn("Settings", func(): _show_page("settings", "Settings"), 170)
+	settings_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(settings_btn)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -293,11 +308,11 @@ func _build_game(parent: Control) -> void:
 
 	# toast
 	toast = PanelContainer.new()
-	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # spans the width so it can never run off a narrow screen
-	toast.offset_top = TOP_H + 4
+	toast.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)   # spans the width; sits above the bottom bar, off the map
+	toast.offset_bottom = -(BOTTOM_PLAN + 6)
 	toast.offset_left = 120
 	toast.offset_right = -120
-	toast.grow_vertical = Control.GROW_DIRECTION_END
+	toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.add_child(toast)
 	message = Label.new()
@@ -448,6 +463,16 @@ func _build_sheets(parent: Control) -> void:
 	rr.add_child(next_btn)
 	rr.add_child(_btn("Missions", func(): _close_sheet(); show_menu(""), 160))
 
+	# how to play: goal, symbols, guards, stars, controls
+	pg = _page(body, "help")
+	var help := RichTextLabel.new()
+	help.bbcode_enabled = true
+	help.fit_content = true
+	help.scroll_active = false
+	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	help.text = HELP_TEXT
+	pg["content"].add_child(help)
+
 	# settings
 	pg = _page(body, "settings")
 	var p5: VBoxContainer = pg["content"]
@@ -466,6 +491,11 @@ func _build_sheets(parent: Control) -> void:
 	sound_check.custom_minimum_size = Vector2(0, BTN_H)
 	sound_check.toggled.connect(func(_x): _store_settings())
 	p5.add_child(sound_check)
+	motion_check = CheckBox.new()
+	motion_check.text = "Reduce motion (no gliding between ticks)"
+	motion_check.custom_minimum_size = Vector2(0, BTN_H)
+	motion_check.toggled.connect(func(_x): _store_settings())
+	p5.add_child(motion_check)
 	p5.add_child(_label("Playback speed"))
 	speed_pick = OptionButton.new()
 	speed_pick.add_item("Slow", 0)
@@ -563,7 +593,6 @@ func _update_save_ui() -> void:
 	if not err.is_empty():
 		save_banner_label.text = "NOT SAVED: %s" % err["message"]
 		save_retry_btn.visible = not save_mgr.locked_future
-	toast.offset_top = TOP_H + 4 + (96 if save_banner.visible else 0)
 	if save_status != null:
 		save_status.text = "Progress not saved" if not err.is_empty() else ("Saving..." if save_mgr.dirty else "Progress saved")
 
@@ -608,6 +637,10 @@ func show_menu(load_state := "") -> void:
 	for c in menu_list.get_children():
 		menu_list.remove_child(c)   # detach now so fresh buttons keep their names
 		c.queue_free()
+	var total_stars := 0
+	for sid in MISSIONS:
+		total_stars += save_mgr.stars(sid)
+	stars_summary.text = "Stars: %d / %d" % [total_stars, 3 * MISSIONS.size()]
 	for i in MISSIONS.size():
 		var id: String = MISSIONS[i]
 		var m = Mission.load_file("res://missions/%s.json" % id)
@@ -629,10 +662,13 @@ func show_menu(load_state := "") -> void:
 				t += "    best %d ticks" % best
 			if has_draft:
 				t += "    (plan in progress)"
+			t += "\n" + str(m.data.get("learning_outcome", ""))
 		else:
 			t += "\nLocked: clear the previous mission first"
 		var b := _btn(t, func(): load_mission(id))
-		b.custom_minimum_size = Vector2(0, 108)
+		b.custom_minimum_size = Vector2(0, 132 if unlocked else 108)
+		b.clip_text = true   # a long outcome ellipsizes instead of widening the card
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.disabled = not unlocked
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.name = "Mission_" + id
@@ -643,6 +679,7 @@ func show_menu(load_state := "") -> void:
 func _store_settings() -> void:
 	save_mgr.set_setting("ui_scale", scale_slider.value)
 	save_mgr.set_setting("sound", sound_check.button_pressed)
+	save_mgr.set_setting("reduce_motion", motion_check.button_pressed)
 	save_mgr.set_setting("speed", [1.0, 2.0, 4.0][speed_pick.selected])
 	_apply_settings(false)   # live visual/audio effect immediately...
 	_request_save()          # ...but the disk write is debounced (slider drags fire dozens of events)
@@ -652,6 +689,7 @@ func _apply_settings(sync_controls := true) -> void:
 	if sync_controls:
 		scale_slider.set_value_no_signal(float(s["ui_scale"]))
 		sound_check.set_pressed_no_signal(bool(s["sound"]))
+		motion_check.set_pressed_no_signal(bool(s.get("reduce_motion", false)))
 		speed_pick.select([1.0, 2.0, 4.0].find(float(s["speed"])) if [1.0, 2.0, 4.0].has(float(s["speed"])) else 1)
 	speed = float(s["speed"])
 	var w := get_window()
@@ -677,6 +715,7 @@ func _set_mode_ui() -> void:
 	result_btn.visible = mode == Mode.RESULT
 	board_holder.add_theme_constant_override("margin_top", TOP_H + 4)
 	board_holder.add_theme_constant_override("margin_bottom", BOTTOM_PLAN if plan else BOTTOM_OTHER)
+	toast.offset_bottom = -((BOTTOM_PLAN if plan else BOTTOM_OTHER) + 6)
 	board_holder.add_theme_constant_override("margin_left", 8)
 	board_holder.add_theme_constant_override("margin_right", 8)
 
@@ -853,7 +892,7 @@ func _step_back() -> void:
 
 func _process(delta: float) -> void:
 	if mode == Mode.RUN and not paused:
-		seek(run_tick + delta * speed * 4.0, true)
+		seek(run_tick + delta * speed * 4.0, true, true)
 
 ## Legacy name used by playback code and tests: forward, audible seek.
 func _advance_to(t: float) -> void:
@@ -872,13 +911,17 @@ func events_behind(i: int) -> int:
 ## THE ONLY place the replay playhead moves. `audible` seeks play the sounds of events the playhead crosses going FORWARD;
 ## backward seeks and jumps are silent. next_event always equals events_behind(playhead), so audio stays in sync whichever
 ## way you seek.
-func seek(t: float, audible: bool) -> void:
+func seek(t: float, audible: bool, smooth := false) -> void:
 	if result.is_empty():
 		return
 	var last := float(result["trace"].size() - 1)
 	run_tick = clampf(t, 0.0, last)
 	var i := int(run_tick)
 	run_label.text = "tick %d / %d" % [i, int(last)]
+	# Actors glide between ticks during continuous playback; jumps, steps and reduce-motion snap.
+	var glide: bool = smooth and not bool(save_mgr.data["settings"].get("reduce_motion", false)) and i > 0
+	board.prev_view = result["trace"][i - 1] if glide else {}
+	board.blend = (run_tick - float(i)) if glide else 1.0
 	_show_trace(i)
 	var target := events_behind(i)
 	if audible and target > next_event:
@@ -889,9 +932,22 @@ func seek(t: float, audible: bool) -> void:
 		_finish()
 
 func _show_trace(i: int) -> void:
+	board.alert_cells = _alert_cells_at(i)
 	board.view = result["trace"][i]
 	board.show_player = true
 	board.queue_redraw()
+
+## Cells to ring when the playhead sits on a detection / contact moment (the tick right after the event was resolved).
+func _alert_cells_at(i: int) -> Array:
+	var out: Array = []
+	if result.is_empty():
+		return out
+	for e in result["events"]:
+		if int(e["tick"]) + 1 == i and (e["type"] == "detected" or e["type"] == "contact"):
+			out.append(e["player_pos"])
+			if e.has("guard_pos"):
+				out.append(e["guard_pos"])
+	return out
 
 func _jump_to_event(idx: int) -> void:
 	if result.is_empty():

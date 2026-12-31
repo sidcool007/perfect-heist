@@ -95,8 +95,7 @@ static func validate_detailed(mission, plan) -> Array:
 					for cd in cams:
 						if cd is Dictionary and cd.get("id") == cam_id:
 							found = true
-							var pn: Variant = MissionSchema.as_cell(cd.get("panel"))
-							if pn == null or pn != pos:
+							if not MissionSchema.panel_cells(cd).has(pos):
 								errs.append(_e("E_NOT_ON_PANEL", p, "Step %d: camera %s can only be disabled from its panel; you are at (%d,%d)." % [n, cam_id, pos.x, pos.y]))
 				if not found:
 					errs.append(_e("E_UNKNOWN_CAMERA", p + ".camera", "Step %d: unknown camera '%s'." % [n, str(cam_id).left(30)]))

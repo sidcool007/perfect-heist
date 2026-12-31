@@ -47,7 +47,7 @@ func _init() -> void:
 		print("reference '", ref["name"], "': ", e.outcome, " ticks=", e.get("ticks"), " ", e.get("errors"), e.get("cause"))
 	if OS.get_cmdline_user_args().has("--write-par") and un.solved:
 		# PAR POLICY: every INTENDED approach (the unconstrained route plus each alt_ban not marked intended=false) must be able to
-		# earn 3 stars, so par = slowest intended approach's fastest UNSEEN route + 4. Fallback approaches get a derived max_stars.
+		# earn 3 stars, so par = slowest intended approach's fastest UNSEEN route + max(4, 10%). Fallback approaches get a derived max_stars.
 		var dp: Dictionary = m.data.duplicate(true)
 		var slowest: int = un.ticks
 		var per_ban := []
@@ -64,7 +64,7 @@ func _init() -> void:
 					quit(1)
 					return
 				slowest = maxi(slowest, ub.ticks)
-		dp["par_ticks"] = slowest + 4
+		dp["par_ticks"] = slowest + maxi(4, ceili(slowest * 0.1))   # slack = max(4 ticks, 10 percent)
 		dp["unseen_fastest"] = un.ticks
 		for i in dp.get("alt_bans", []).size():
 			var bb: Dictionary = dp["alt_bans"][i]

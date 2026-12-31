@@ -56,7 +56,7 @@ func clone():
 	for cam in cameras:
 		var c2 = cam.get_script().new()
 		c2.id = cam.id; c2.pos = cam.pos; c2.facings = cam.facings; c2.hold = cam.hold
-		c2.vision_range = cam.vision_range; c2.panel = cam.panel; c2.facing = cam.facing
+		c2.vision_range = cam.vision_range; c2.panel = cam.panel; c2.panels = cam.panels; c2.facing = cam.facing
 		c2.suspicion = cam.suspicion; c2.sees_player = cam.sees_player
 		c2.disabled = cam.disabled; c2.phase = cam.phase
 		s.cameras.append(c2)
@@ -163,7 +163,7 @@ func step(primitive: Dictionary) -> void:
 			for c in cameras:
 				if c.id == primitive.get("camera", ""):
 					cam = c
-			if cam == null or cam.panel != player:
+			if cam == null or not cam.has_panel_at(player):
 				_fail("disable_off_panel", {"cell": player})
 				return
 			if not cam.disabled:

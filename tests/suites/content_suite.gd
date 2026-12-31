@@ -83,7 +83,8 @@ func _mission(id: String) -> void:
 		if b.get("intended", true):
 			t.check(u["solved"] and u["ticks"] <= par, "%s: INTENDED approach '%s' can earn 3 stars (unseen %s <= par %d)" % [id, b["name"], str(u["ticks"]), par])
 			slowest = maxi(slowest, u["ticks"])
-	t.check(par == slowest + 4, "%s: par (%d) = slowest intended approach's unseen route (%d) + 4" % [id, par, slowest])
+	var slack := maxi(4, ceili(slowest * 0.1))
+	t.check(par == slowest + slack, "%s: par (%d) = slowest intended approach's unseen route (%d) + slack max(4, 10%%) = %d" % [id, par, slowest, slack])
 	t.check(int(d["unseen_fastest"]) == int(un["ticks"]), "%s: unseen_fastest matches the solver" % id)
 	t.check(distinct.size() >= 2, "%s: at least two genuinely different fastest routes across approaches (%d)" % [id, distinct.size()])
 	# --- no dominant exploit: a faster-but-seen shortcut must not out-earn the clean route (speed cannot buy stars)
@@ -115,7 +116,7 @@ func _campaign() -> void:
 		if not m.data.get("cameras", []).is_empty():
 			feats["camera"] = true
 			for c in m.data["cameras"]:
-				if c.has("panel"):
+				if c.has("panel") or c.has("panels"):
 					feats["camera_panel"] = true
 		if m.grid.key_cell != Vector2i(-1, -1):
 			feats["keycard"] = true

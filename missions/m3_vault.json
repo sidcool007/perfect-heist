@@ -7,9 +7,35 @@
      5
     ]
    ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no lobby panel"
+  },
+  {
+   "cells": [
+    [
+     7,
+     1
+    ]
+   ],
+   "intended": false,
+   "max_stars": 2,
+   "name": "no key-room panel"
+  },
+  {
+   "cells": [
+    [
+     5,
+     5
+    ],
+    [
+     7,
+     1
+    ]
+   ],
    "intended": false,
    "max_stars": 1,
-   "name": "no camera panel"
+   "name": "no camera panel at all (timing only)"
   }
  ],
  "briefing": "Layered security. A guard sweeps the lobby and office, a camera covers the office, and a second guard paces the vault behind a locked door. Take the vault's contents and leave through the lobby exit.",
@@ -31,9 +57,15 @@
    ],
    "hold": 3,
    "id": "c1",
-   "panel": [
-    5,
-    5
+   "panels": [
+    [
+     5,
+     5
+    ],
+    [
+     7,
+     1
+    ]
    ],
    "pos": [
     9,
@@ -89,7 +121,7 @@
    "vision_range": 5
   }
  ],
- "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase. You have 2 intelligence points for 3 unknowns: choose what to learn.",
+ "hint": "Everything at once: two guards, a camera, a key and a locked vault. Time the guard in the lobby; the camera has a long blind phase. You have 2 intelligence points for 3 unknowns: choose what to learn. A second panel sits in the key room: reach it while the camera looks at the wall.",
  "id": "m3_vault",
  "intel": {
   "items": [
@@ -163,7 +195,7 @@
   "######################"
  ],
  "name": "The Vault",
- "par_ticks": 79,
+ "par_ticks": 57,
  "reference_solutions": [
   {
    "actions": [
@@ -189,10 +221,6 @@
      "type": "move_to"
     },
     {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
      "cell": [
       7,
       1
@@ -200,8 +228,19 @@
      "type": "move_to"
     },
     {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
      "cell": [
-      7,
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
       2
      ],
      "type": "move_to"
@@ -272,16 +311,13 @@
     {
      "cell": [
       11,
-      1
+      2
      ],
      "type": "move_to"
     },
     {
-     "cell": [
-      11,
-      2
-     ],
-     "type": "move_to"
+     "ticks": 1,
+     "type": "wait"
     },
     {
      "cell": [
@@ -309,6 +345,311 @@
     }
    ],
    "name": "fastest approach",
+   "stars": 3,
+   "ticks": 51
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      5,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      16,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      13,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no lobby panel",
+   "stars": 3,
+   "ticks": 51
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      5,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      16,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      16,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      13,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      11,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no key-room panel",
    "stars": 1,
    "ticks": 52
   },
@@ -324,204 +665,6 @@
     {
      "cell": [
       5,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "camera": "c1",
-     "type": "disable"
-    },
-    {
-     "cell": [
-      5,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 2,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      5,
-      4
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      4,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      4,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      9,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      9,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      8,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      10,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      9,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "type": "pickup"
-    },
-    {
-     "ticks": 2,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      13,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      11,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 3,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      16,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "type": "acquire"
-    },
-    {
-     "cell": [
-      13,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      11,
-      3
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      11,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "ticks": 1,
-     "type": "wait"
-    },
-    {
-     "cell": [
-      5,
-      2
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      1,
-      5
-     ],
-     "type": "move_to"
-    },
-    {
-     "type": "exit"
-    }
-   ],
-   "name": "fastest unseen approach (3-star route)",
-   "stars": 3,
-   "ticks": 75
-  },
-  {
-   "actions": [
-    {
-     "cell": [
-      5,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      5,
       2
      ],
      "type": "move_to"
@@ -539,14 +682,7 @@
     },
     {
      "cell": [
-      7,
-      1
-     ],
-     "type": "move_to"
-    },
-    {
-     "cell": [
-      7,
+      6,
       2
      ],
      "type": "move_to"
@@ -667,7 +803,7 @@
      "type": "exit"
     }
    ],
-   "name": "without: no camera panel",
+   "name": "without: no camera panel at all (timing only)",
    "stars": 1,
    "ticks": 52
   }
@@ -678,5 +814,5 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 75
+ "unseen_fastest": 51
 }

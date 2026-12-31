@@ -16,7 +16,7 @@ Android device or emulator**, is signed with a debug key by a non-standard signe
 | Content | 4 missions, compiled scripts; **no** tests/tools/docs shipped | APK listing |
 | Signature | **v2 scheme only**; v1/v3 absent | `apksigner verify` (wrapper over apksig 2.3.0) → v1 false, v2 **true** |
 | Boot | the exported data starts headless without errors (menu builds, all 4 missions parse through the strict schema) | `--export-pack` + `--main-pack` run |
-| Test status | 835 checks, 0 failed | `./run_tests.sh` |
+| Test status | 918 checks, 0 failed | `./run_tests.sh` |
 
 ## 2. Release gates
 

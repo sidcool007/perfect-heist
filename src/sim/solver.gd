@@ -139,7 +139,7 @@ static func candidates(mission, sim, banned: Array) -> Array:
 	if sim.player == mission.grid.key_cell and not sim.has_key:
 		out.append({"type": "pickup"})
 	for c in sim.cameras:
-		if c.panel == sim.player and not c.disabled:
+		if c.has_panel_at(sim.player) and not c.disabled:
 			out.append({"type": "disable", "camera": c.id})
 	if sim.player == mission.grid.exit_cell and sim.target_acquired:
 		out.append({"type": "exit"})

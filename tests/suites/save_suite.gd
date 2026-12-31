@@ -230,6 +230,9 @@ func _independent_sections() -> void:
 	for i in r["issues"]:
 		codes.append(i["code"])
 		t.check(i.has("path") and i.has("message") and i["message"] != "", "issue %s has path and message" % i["code"])
+	var rm := SaveManager.inspect({"version": 2, "missions": {}, "settings": {"reduce_motion": "yes", "sound": false}})
+	t.check(rm["data"]["settings"]["reduce_motion"] == false and rm["data"]["settings"]["sound"] == false and rm["issues"].any(func(i): return i["path"] == "settings.reduce_motion"), "invalid reduce_motion is reset with an issue; valid siblings kept")
+	t.check(SaveManager.inspect({"version": 2, "missions": {}, "settings": {"reduce_motion": true}})["data"]["settings"]["reduce_motion"] == true, "reduce_motion round-trips")
 	t.check(codes.has("E_SAVE_ENTRY_VALUE") and codes.has("E_SAVE_ENTRY_TYPE") and codes.has("E_SAVE_SETTING"), "structured issue codes reported")
 	t.check(SaveManager.inspect({"version": 2, "missions": 5, "drafts": [], "settings": "x"})["data"]["missions"] == {}, "wrong-typed sections reset to empty")
 	for junk in [null, 5, "str", [], {"missions": {}}, {"version": "2"}, {"version": 2.5}, {"version": true}]:

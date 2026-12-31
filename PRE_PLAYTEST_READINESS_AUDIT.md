@@ -1,7 +1,7 @@
 # Perfect Heist — Pre-Playtest Readiness Audit
 
 **Branch:** `audit/pre-playtest-hardening` (from `main` @ `fc7550c`) · **Date:** 2026-12-31 · **Engine:** Godot 4.3 (headless)
-**Regression:** `./run_tests.sh` → **835 checks, 0 failed**, exit 0, no engine script errors (script errors fail the run).
+**Regression:** `./run_tests.sh` → **918 checks, 0 failed**, exit 0, no engine script errors (script errors fail the run).
 
 > **Honesty statement.** Everything marked *Verified* below was verified by an automated test or measurement that was actually run, and the
 > evidence is named. Nothing here was verified on an Android device, by a screen reader, by colour-vision-deficient players, or by human
@@ -16,11 +16,11 @@
 | **B** Solver correctness | **PASS** | Differential vs independent exhaustive BFS; 4 solver defects found *by that test* and fixed; 34 checks |
 | **C** Mission/plan/draft input safety | **PASS** | Strict schema, 173 checks, 600 mutated missions / 600+ mutated plans / 480 mutated drafts, 0 crashes |
 | **D** UI reliability + performance | **PASS (desk-level)** | Layout audit at 5 viewport/scale configs with negative controls; seek/audio/preview equivalence tests. *Not device-verified.* |
-| **E** Mission + campaign quality | **PARTIAL** | Star policy, teaching order (E-03) and difficulty order (E-04) fixed and tested; **E-05 (one stealth route in m2/m3) and E-09 (par slack) remain open** |
+| **E** Mission + campaign quality | **PASS (desk)** | Star policy, teaching order, difficulty order, second stealth routes (E-05) and par slack (E-09) fixed and tested. E-06/E-08 (intel/equipment economy) need player data |
 | **R** Android release | **NOT READY** | Debug-signed, v2-only, never run on a device (see `RELEASE_READINESS.md`) |
 
-**Recommendation:** playtesting can start **once the APK has been run on real devices** (R-03) — that is now the main blocker. E-05 (two missions with a single
-stealth route) is a known, documented weakness that playtesters can be asked about; it is not a correctness risk. See `IMPLEMENTATION_ROADMAP.md`.
+**Recommendation:** every desk-auditable gate (A–E, accessibility, guards) now passes. Human playtesting can begin **as soon as the APK has been run on real devices** (R-03),
+which is the only remaining blocker — it cannot be done from this environment. See `IMPLEMENTATION_ROADMAP.md`.
 
 ## 2. What changed (by commit)
 

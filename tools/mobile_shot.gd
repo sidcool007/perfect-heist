@@ -44,6 +44,17 @@ func _init() -> void:
 	main._advance_to(1.0e9)
 	await _f(4)
 	_save(out, tag, "result")
+	var det := -1
+	for e in main.result["events"]:
+		if e["type"] == "detected" or e["type"] == "contact":
+			det = int(e["tick"])
+	main.seek(float(det + 1), false)
+	main._close_sheet()
+	await _f(3)
+	_save(out, tag, "alert")
+	main._show_page("help", "How to play")
+	await _f(3)
+	_save(out, tag, "help")
 	main._close_sheet()
 	await _f(3)
 	_save(out, tag, "after")
