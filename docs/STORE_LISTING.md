@@ -31,5 +31,6 @@
 **Short description (80 chars):** Plan the perfect crime on paper, then watch it unfold — no luck, only planning.
 **Full description:** Study the guards. Time the cameras. Grab the keycard, take the target, vanish through the exit — without being seen. Perfect Heist is a calm, tactical puzzle game: you plan every step in advance, press Execute, and watch your plan play out exactly as simulated — no dice, no reflexes. Seven handcrafted missions teach patrols, doors and keycards, camera panels, noisemakers and intel one idea at a time. Earn up to three stars per mission: finish, never be seen, and beat the par time. Works fully offline. No ads, no purchases, no data collected.
 
-## Assets still needed (not produced)
-Store icon exists (generated, original) but **no feature graphic, no phone/tablet screenshots in store dimensions, no promo video** — the PNGs in `docs/screenshots/` are headless-render checks, not store art.
+## Store assets (produced, in `docs/store/`)
+`icon_512.png`, `feature_graphic_1024x500.png` (composed from a real game render + original text), and five 1920×1080 landscape screenshots rendered from the game
+(plan, detection moment, zoom, mission list, how-to-play). **Still missing:** a promo video, tablet-specific screenshots (7"/10"), localised text, a hosted privacy-policy URL.

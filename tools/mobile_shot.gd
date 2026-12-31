@@ -50,6 +50,7 @@ func _init() -> void:
 			det = int(e["tick"])
 	main.seek(float(det + 1), false)
 	main._close_sheet()
+	await main.get_tree().create_timer(1.2).timeout   # let the end-of-run flash finish so the shot shows the board, not the wash
 	await _f(3)
 	_save(out, tag, "alert")
 	main._show_page("help", "How to play")

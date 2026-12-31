@@ -9,6 +9,11 @@
   confirmed on Google's page), minSdk 21, signed v1–v3, no permissions; `tools/android/build_release.sh` refuses a keystore inside the repo. Version 0.9.0 / code 3.
 - **Art pass (procedural, original):** checker floor, wall faces + lips, shadows, gem target, door/padlock icons, masked player, guard eye, range-fading vision cones;
   all accessibility cues (hatching, `!`/`?`, text labels) retained and still test-pinned. Toast moved into the top-bar band (never over a board cell).
+- **Audio:** original procedural sound design (`src/app/synth.gd`): bell/thud/alarm/fail/success voices; an 8-bar composed stealth loop (`src/app/music.gd`, A minor, 96 BPM)
+  rendered on a background thread, own *Music* toggle, pauses with the app. 36 audio checks (deterministic, loop seam silent, no clipping). *How it sounds is not claimed.*
+- **Presentation:** guards turn smoothly (45° at half-blend), green/red end-of-run wash (none under Reduce motion).
+- **Tutorial:** first mission is coached by a pure step function of the plan (5 steps, top band, persists through transient messages, completes on first EXECUTE, toggle in Settings).
+- **Store assets:** `docs/store/` icon, feature graphic, five 1920×1080 screenshots.
 - **Store readiness docs:** `docs/PRIVACY_POLICY.md`, `docs/STORE_LISTING.md` (age-suitability self-assessment for 9+, data-safety answers, listing text), `QUALITY_SCORECARD.md`.
 
 ## 0.8.0 — Pre-playtest hardening (branch `audit/pre-playtest-hardening`)
@@ -29,7 +34,7 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
   The Vault: key-room panel = 3★ route (51 ticks), obvious lobby panel = valid 2★ route (75). Par: m1 47, m1b 46, m2 50, m4 62, m3 57.
 - **Presentation:** actors glide between ticks (+ Reduce motion setting), red rings on the detection/contact tick, press highlight, toast moved off the map,
   "How to play" sheet, menu shows total stars and what each mission teaches, 80 px buttons (audit floor 72 px). Guards-warning-guards (G-05) deliberately deferred.
-- Defects in my own tests fixed (T-01…T-04). **1073 checks, 0 failed** (was 309 at the start of the audit).
+- Defects in my own tests fixed (T-01…T-04). **1135 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

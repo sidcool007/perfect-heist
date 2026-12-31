@@ -7,6 +7,8 @@ const Planner = preload("res://src/app/planner.gd")
 const Preview = preload("res://src/app/preview.gd")
 const SaveManager = preload("res://src/app/save_manager.gd")
 const Sfx = preload("res://src/app/sfx.gd")
+const Music = preload("res://src/app/music.gd")
+const Tutorial = preload("res://src/app/tutorial.gd")
 const Board = preload("res://src/ui/board.gd")
 
 const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
@@ -66,6 +68,7 @@ var safe_margin: MarginContainer
 var menu: Control
 var menu_list: VBoxContainer
 var game: Control
+var flash: ColorRect   # full-screen colour wash on success / failure (skipped under Reduce motion)
 var board_holder: MarginContainer
 var top_bar: HBoxContainer
 var title_label: Label
@@ -98,6 +101,14 @@ var event_list: ItemList
 var next_btn: Button
 var scale_slider: HSlider
 var sound_check: CheckBox
+var music_check: CheckBox
+var tutorial_check: CheckBox
+var coach_text := ""            # persistent coaching line shown in the top band (tutorial); empty = none
+var tutorial_scrubbed := false  # the player has dragged the study slider at least once in this mission
+var music_player: AudioStreamPlayer
+var music_thread: Thread
+var music_stream: AudioStreamWAV
+var build_music := true   # tests switch this off: rendering the loop takes seconds of CPU
 var motion_check: CheckBox
 var speed_pick: OptionButton
 
@@ -111,6 +122,12 @@ func _ready() -> void:
 	sounds = Sfx.bank()
 	sfx_player = AudioStreamPlayer.new()
 	add_child(sfx_player)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -9.0   # music sits under the effects
+	add_child(music_player)
+	if build_music and DisplayServer.get_name() != "headless":
+		music_thread = Thread.new()   # the loop is synthesized off the main thread so the menu appears immediately
+		music_thread.start(func(): call_deferred("_music_ready", Music.stream()))
 	save_timer = Timer.new()   # debounce: bursts of plan edits / slider drags become ONE write
 	save_timer.one_shot = true
 	save_timer.wait_time = 0.7
@@ -119,7 +136,11 @@ func _ready() -> void:
 	toast_timer = Timer.new()
 	toast_timer.one_shot = true
 	toast_timer.wait_time = 3.5
-	toast_timer.timeout.connect(func(): toast.visible = false)
+	toast_timer.timeout.connect(func():
+		if coach_text != "":   # coaching comes back after a transient message
+			message.text = coach_text
+		else:
+			toast.visible = false)
 	add_child(toast_timer)
 	safe_margin = MarginContainer.new()
 	safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -198,10 +219,12 @@ func _btn(t: String, cb: Callable, w := 0) -> Button:
 	return b
 
 func _say(t: String) -> void:
+	if t == "" and coach_text != "":   # clearing a message must not wipe the tutorial line
+		t = coach_text
 	message.text = t
 	_place_toast()
 	toast.visible = t != ""
-	if t != "":
+	if t != "" and t != coach_text:
 		toast_timer.start()   # messages fade after a few seconds so they never hide the map for long
 
 func _apply_safe_area() -> void:
@@ -309,6 +332,12 @@ func _build_game(parent: Control) -> void:
 	result_btn = _btn("Result", func(): _show_page("result", "Debrief"), 150)
 	top_bar.add_child(result_btn)
 
+	flash = ColorRect.new()
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.visible = false
+	game.add_child(flash)
+
 	# toast
 	toast = PanelContainer.new()
 	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # lives in the top-bar band: it can never cover a board cell
@@ -347,7 +376,11 @@ func _build_game(parent: Control) -> void:
 	tick_slider.custom_minimum_size = Vector2(0, 60)
 	tick_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tick_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tick_slider.value_changed.connect(func(_v): _refresh_preview())
+	tick_slider.value_changed.connect(func(_v):
+		if mode == Mode.PLAN and mission != null:
+			tutorial_scrubbed = true
+		_refresh_preview()
+		_update_tutorial())
 	scrub.add_child(tick_slider)
 	tick_label = _label("0")
 	tick_label.custom_minimum_size = Vector2(56, 0)
@@ -499,6 +532,16 @@ func _build_sheets(parent: Control) -> void:
 	sound_check.custom_minimum_size = Vector2(0, BTN_H)
 	sound_check.toggled.connect(func(_x): _store_settings())
 	p5.add_child(sound_check)
+	music_check = CheckBox.new()
+	music_check.text = "Music"
+	music_check.custom_minimum_size = Vector2(0, BTN_H)
+	music_check.toggled.connect(func(_x): _store_settings())
+	p5.add_child(music_check)
+	tutorial_check = CheckBox.new()
+	tutorial_check.text = "Show tutorial hints (first mission)"
+	tutorial_check.custom_minimum_size = Vector2(0, BTN_H)
+	tutorial_check.toggled.connect(func(_x): _store_settings(); _update_tutorial())
+	p5.add_child(tutorial_check)
 	motion_check = CheckBox.new()
 	motion_check.text = "Reduce motion (no gliding between ticks)"
 	motion_check.custom_minimum_size = Vector2(0, BTN_H)
@@ -552,6 +595,7 @@ func _show_page(id: String, title: String) -> void:
 
 func _close_sheet() -> void:
 	sheet_layer.visible = false
+	_update_tutorial()
 
 func sheet_open() -> bool:
 	return sheet_layer != null and sheet_layer.visible
@@ -622,7 +666,12 @@ func _notification(what: int) -> void:
 			_persist()
 			get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if music_player != null:
+				music_player.stream_paused = true
 			_persist()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			if music_player != null:
+				music_player.stream_paused = false
 
 ## Save the in-progress plan and settings (also done on every plan change; this covers pause/background/exit).
 func _persist() -> void:
@@ -687,6 +736,8 @@ func show_menu(load_state := "") -> void:
 func _store_settings() -> void:
 	save_mgr.set_setting("ui_scale", scale_slider.value)
 	save_mgr.set_setting("sound", sound_check.button_pressed)
+	save_mgr.set_setting("music", music_check.button_pressed)
+	save_mgr.set_setting("tutorial", tutorial_check.button_pressed)
 	save_mgr.set_setting("reduce_motion", motion_check.button_pressed)
 	save_mgr.set_setting("speed", [1.0, 2.0, 4.0][speed_pick.selected])
 	_apply_settings(false)   # live visual/audio effect immediately...
@@ -697,12 +748,49 @@ func _apply_settings(sync_controls := true) -> void:
 	if sync_controls:
 		scale_slider.set_value_no_signal(float(s["ui_scale"]))
 		sound_check.set_pressed_no_signal(bool(s["sound"]))
+		music_check.set_pressed_no_signal(bool(s.get("music", true)))
+		tutorial_check.set_pressed_no_signal(bool(s.get("tutorial", true)))
 		motion_check.set_pressed_no_signal(bool(s.get("reduce_motion", false)))
 		speed_pick.select([1.0, 2.0, 4.0].find(float(s["speed"])) if [1.0, 2.0, 4.0].has(float(s["speed"])) else 1)
 	speed = float(s["speed"])
 	var w := get_window()
 	if w != null:
 		w.content_scale_factor = float(s["ui_scale"])
+	_update_music()
+
+## Shows the next tutorial step in the top band while it applies; clears it otherwise.
+func _update_tutorial() -> void:
+	var st := {}
+	if planner != null and mission != null and mode == Mode.PLAN and not sheet_open():
+		st = Tutorial.step(mission.id, planner.actions, tutorial_scrubbed, bool(save_mgr.data["settings"].get("tutorial", true)))
+	if st.is_empty():
+		if coach_text != "":
+			coach_text = ""
+			toast.visible = false
+		return
+	coach_text = st["text"]
+	message.text = coach_text
+	_place_toast()
+	toast.visible = true
+	toast_timer.stop()
+
+func _music_ready(stream: AudioStreamWAV) -> void:
+	if music_thread != null:
+		music_thread.wait_to_finish()
+		music_thread = null
+	music_stream = stream
+	_update_music()
+
+## Music plays when enabled and the app is in the foreground; the loop never restarts on a mode change.
+func _update_music() -> void:
+	if music_player == null or music_stream == null:
+		return
+	var want: bool = bool(save_mgr.data["settings"].get("music", true))
+	music_player.stream = music_stream
+	if want and not music_player.playing:
+		music_player.play()
+	elif not want and music_player.playing:
+		music_player.stop()
 
 func play(sound_name: String) -> void:
 	if sound_name == "" or not bool(save_mgr.data["settings"]["sound"]) or not sounds.has(sound_name):
@@ -759,6 +847,7 @@ func load_mission(id: String) -> void:
 	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[color=#b8c4d6]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE. Pinch (or scroll wheel) to zoom the map for precise taps; drag to pan.[/i]" % [
 		mission.data["name"], mission.data["briefing"], mission.data.get("learning_outcome", ""), mission.data.get("hint", ""), par]
 	_rebuild_toolbar()
+	tutorial_scrubbed = false
 	_edit_plan()
 	if restored:
 		_say("Restored your unfinished plan.")
@@ -871,6 +960,7 @@ func _refresh_plan() -> void:
 	board.plan_cells = cells
 	board.show_player = true
 	_refresh_preview()
+	_update_tutorial()
 	var hint: String = planner.completion_hint()
 	if message.text == "" and hint != "":
 		_say("To finish: " + hint)
@@ -894,10 +984,14 @@ func _execute() -> void:
 		_say(planner.completion_hint() if planner != null else "")
 		return
 	result = planner.run()
+	if mission.id == Tutorial.MISSION_ID and bool(save_mgr.data["settings"].get("tutorial", true)):
+		save_mgr.set_setting("tutorial", false)   # the first execution completes the tutorial (it can be switched back on in Settings)
+		tutorial_check.set_pressed_no_signal(false)
 	if not result["valid"]:
 		_say("\n".join(result["errors"]))
 		return
 	mode = Mode.RUN
+	_update_tutorial()
 	_set_mode_ui()
 	run_tick = 0.0
 	next_event = 0
@@ -988,6 +1082,16 @@ func _jump_to_event(idx: int) -> void:
 	_close_sheet()   # show the board at that moment; the Result button brings the debrief back
 	_say("tick %d: %s" % [tick, event_list.get_item_text(idx)])
 
+## A short colour wash on the board when a run ends. Purely cosmetic; reduce-motion users get none.
+func _flash(col: Color) -> void:
+	if bool(save_mgr.data["settings"].get("reduce_motion", false)):
+		return
+	flash.color = Color(col.r, col.g, col.b, 0.34)
+	flash.visible = true
+	var tw := create_tween()
+	tw.tween_property(flash, "color:a", 0.0, 0.7)
+	tw.tween_callback(func(): flash.visible = false)
+
 func _finish() -> void:
 	mode = Mode.RESULT
 	_set_mode_ui()
@@ -995,6 +1099,9 @@ func _finish() -> void:
 	var ok: bool = result["outcome"] == "success"
 	var rating: Dictionary = result["rating"]
 	_say("MISSION SUCCESS" if ok else "MISSION FAILED")
+	_flash(Color("3ddc84") if ok else Color("ff4d4d"))
+	if not ok:
+		play("fail")
 	var t := "[font_size=32][b]%s[/b][/font_size] in %d ticks\n" % ["Success" if ok else "Failure", result["ticks"]]
 	if ok:
 		t += "[font_size=36]%s[/font_size]\n" % star_text(rating["stars"])

@@ -499,6 +499,15 @@ func _presentation() -> void:
 	main._on_cell_pressed(target)
 	t.check(main.board.preview_path.is_empty(), "no preview outside planning")
 	main.mode = main.Mode.PLAN
+	# --- end-of-run flash: green/red wash, none under reduce-motion
+	main.save_mgr.set_setting("reduce_motion", false)
+	main._flash(Color("3ddc84"))
+	t.check(main.flash.visible and main.flash.color.a > 0.2 and main.flash.mouse_filter == Control.MOUSE_FILTER_IGNORE, "end-of-run flash shows and never blocks input")
+	main.flash.visible = false
+	main.save_mgr.set_setting("reduce_motion", true)
+	main._flash(Color("ff4d4d"))
+	t.check(not main.flash.visible, "reduce-motion suppresses the flash")
+	main.save_mgr.set_setting("reduce_motion", false)
 	# --- the toast sits above the bottom bar, not over the map
 	main._say("hello")
 	await _settle()

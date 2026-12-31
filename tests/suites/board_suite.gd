@@ -218,6 +218,18 @@ func _presentation() -> void:
 	t.check(b.actor_center("ghost", Vector2i(7, 1)) == b._center(Vector2i(7, 1)), "an actor with no previous position just snaps (no crash)")
 	b.blend = 0.0
 	t.check(b.actor_center("g1", Vector2i(5, 3)) == b._center(Vector2i(4, 3)), "blend 0 shows the previous cell")
+	# guards turn smoothly: a quarter-turn passes through 45 degrees at blend 0.5, snaps at 1 and when nothing is known
+	b.prev_view = {"guards": [{"id": "g1", "pos": Vector2i(4, 3), "facing": Vector2i(1, 0)}], "cameras": []}
+	b.blend = 0.5
+	var fa: Vector2 = b.facing_of("g1", Vector2i(0, 1))
+	t.check(absf(rad_to_deg(fa.angle()) - 45.0) < 0.5, "a guard turning 90 degrees is at 45 degrees halfway (%.1f)" % rad_to_deg(fa.angle()))
+	b.blend = 1.0
+	t.check(b.facing_of("g1", Vector2i(0, 1)) == Vector2(0, 1), "facing snaps at blend 1")
+	b.blend = 0.5
+	t.check(b.facing_of("ghost", Vector2i(0, -1)) == Vector2(0, -1), "an unknown guard just snaps")
+	var half_turn: Vector2 = b.facing_of("g1", Vector2i(-1, 0))
+	t.check(half_turn.is_finite() and absf(half_turn.length() - 1.0) < 0.001, "a 180 degree turn stays a unit vector (no zero/NaN)")
+	b.prev_view = prev
 	b.prev_view = {}
 	b.blend = 0.3
 	t.check(b.actor_center("g1", Vector2i(5, 3)) == b._center(Vector2i(5, 3)), "without a previous snapshot nothing glides")

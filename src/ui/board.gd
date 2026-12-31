@@ -203,6 +203,16 @@ func actor_center(id: String, cell: Vector2i, is_player := false) -> Vector2:
 		return cur
 	return _center(prev_cell).lerp(cur, clampf(blend, 0.0, 1.0))
 
+## Facing of a guard as a unit vector: turns smoothly from its previous facing while blend < 1 (snaps otherwise).
+func facing_of(id: String, cur: Vector2i) -> Vector2:
+	var f := Vector2(cur) if cur != Vector2i.ZERO else Vector2(1, 0)
+	if blend >= 1.0 or prev_view.is_empty():
+		return f
+	for w in prev_view.get("guards", []):
+		if w["id"] == id and w["facing"] != Vector2i.ZERO:
+			return Vector2.from_angle(lerp_angle(Vector2(w["facing"]).angle(), f.angle(), blend))
+	return f
+
 func _center(c: Vector2i) -> Vector2:
 	return origin + (Vector2(c) + Vector2(0.5, 0.5)) * cell_px
 
@@ -298,14 +308,14 @@ func _draw() -> void:
 			draw_arc(_center(gd["pos"]), cell_px * 0.34, 0, TAU, 20, C_GUARD, 2.0)
 			_label(gd["pos"], "?", C_GUARD)
 			continue
-		_draw_actor(actor_center(gd["id"], gd["pos"]), gd["facing"], C_GUARD, true)
+		_draw_actor(actor_center(gd["id"], gd["pos"]), facing_of(gd["id"], gd["facing"]), C_GUARD, true)
 		_draw_meter(gd["pos"], gd["suspicion"])
 		var st: String = gd.get("state", "PATROL")
 		if st != "PATROL":   # glyph as well as colour: ! = staring at you, ? = going to look
 			var f := ThemeDB.fallback_font
 			draw_string(f, _center(gd["pos"]) + Vector2(cell_px * 0.1, -cell_px * 0.5), "!" if st == "SUSPICIOUS" else "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(cell_px * 0.7), Color.WHITE)
 	if show_player and view.has("player"):
-		_draw_actor(actor_center("", view["player"], true), Vector2i.ZERO, C_PLAYER, false)
+		_draw_actor(actor_center("", view["player"], true), Vector2.ZERO, C_PLAYER, false)
 	_draw_overlays()
 
 func _draw_overlays() -> void:
@@ -355,11 +365,11 @@ func _draw_shadow(ctr: Vector2, r: float) -> void:
 		pts.append(ctr + Vector2(0, r * 0.85) + Vector2(cos(a) * r * 1.05, sin(a) * r * 0.38))
 	draw_colored_polygon(pts, C_SHADOW)
 
-func _draw_actor(ctr: Vector2, facing: Vector2i, col: Color, is_guard: bool) -> void:
+func _draw_actor(ctr: Vector2, facing: Vector2, col: Color, is_guard: bool) -> void:
 	var r := cell_px * 0.34
 	_draw_shadow(ctr, r)
 	if is_guard:
-		var f := Vector2(facing) if facing != Vector2i.ZERO else Vector2(1, 0)
+		var f := facing if facing != Vector2.ZERO else Vector2(1, 0)
 		var side := Vector2(-f.y, f.x)
 		var tri := PackedVector2Array([ctr + f * r * 1.4, ctr - f * r + side * r, ctr - f * r - side * r])
 		draw_colored_polygon(tri, col)

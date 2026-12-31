@@ -31,7 +31,7 @@ static func fresh() -> Dictionary:
 	return {"version": VERSION, "missions": {}, "drafts": {}, "settings": default_settings()}
 
 static func default_settings() -> Dictionary:
-	return {"ui_scale": 1.0, "speed": 2.0, "sound": true, "reduce_motion": false}
+	return {"ui_scale": 1.0, "speed": 2.0, "sound": true, "music": true, "tutorial": true, "reduce_motion": false}
 
 # ---------- pure validation / migration (no I/O) ----------
 static func _is_int(v: Variant) -> bool:
@@ -160,6 +160,18 @@ static func _clean_settings(raw: Variant) -> Dictionary:
 			out["sound"] = so
 		else:
 			issues.append(_issue("E_SAVE_SETTING", "settings.sound", "Sound setting was invalid and was reset."))
+	var mu: Variant = raw.get("music", null)
+	if mu != null:
+		if mu is bool:
+			out["music"] = mu
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.music", "Music setting was invalid and was reset."))
+	var tu: Variant = raw.get("tutorial", null)
+	if tu != null:
+		if tu is bool:
+			out["tutorial"] = tu
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.tutorial", "Tutorial setting was invalid and was reset."))
 	var rm: Variant = raw.get("reduce_motion", null)
 	if rm != null:
 		if rm is bool:
