@@ -101,7 +101,7 @@ func _audio_independence() -> void:
 	await t.process_frame
 	var covered := {}
 	var missing := 0
-	for id in ["m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m2_back_office", "m3_vault", "m4_loading_dock", "m5_penthouse", "m6_server_farm"]:
 		main.load_mission(id)
 		main._close_sheet()
 		main.planner.clear()

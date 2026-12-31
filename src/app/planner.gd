@@ -6,6 +6,7 @@ const Plan = preload("res://src/sim/plan.gd")
 const PlanValidator = preload("res://src/sim/plan_validator.gd")
 const Executor = preload("res://src/sim/executor.gd")
 const MissionSchema = preload("res://src/sim/mission_schema.gd")
+const Pathfinding = preload("res://src/sim/pathfinding.gd")
 
 var mission
 var actions: Array = []
@@ -29,6 +30,16 @@ func try_append(action: Dictionary) -> String:
 
 func try_move_to(cell: Vector2i) -> String:
 	return try_append({"type": "move_to", "cell": [cell.x, cell.y]})
+
+## What a tap on `cell` WOULD do, without changing the plan: {"path": [cells the player would walk], "error": "" or why not}.
+func preview_move(cell: Vector2i) -> Dictionary:
+	var candidate := actions.duplicate(true)
+	candidate.append({"type": "move_to", "cell": [cell.x, cell.y]})
+	var errs := PlanValidator.hard_errors(mission, Plan.from_variant(candidate))
+	if not errs.is_empty():
+		return {"path": [], "error": errs[0]["message"]}
+	var path = Pathfinding.path(mission.grid, virtual_pos(), cell, has_key())
+	return {"path": path if path != null else [], "error": "" if path != null else "No route there."}
 
 func undo() -> void:
 	if not actions.is_empty():

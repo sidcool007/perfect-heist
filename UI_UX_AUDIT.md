@@ -40,9 +40,9 @@ not see text rendered differently on a device; the 56 px floor is a *logical* nu
 | V-04 | P2 | **Hierarchy:** the primary action (EXECUTE) looked identical to every other button. | **Fixed [T]**: accent button, contrast measured (5.10:1 normal, 6.83:1 hover/pressed; the first hover colour I picked measured 3.63:1 and was darkened) |
 | V-05 | P2 | **Consistency:** menu, toolbar, sheets and slider used mismatched default styles on a mid-grey background. | **Fixed**: one explicit palette (`C_*` constants), unified button/panel/slider styles, dark identity background |
 | V-06 | P3 | Toast messages overlapped the top rows of the map. | **Fixed [T]**: the toast sits above the bottom bar (tested not to overlay the map's top) |
-| V-07 | P3 | No feedback on press. | **Partly fixed [T]**: the pressed cell highlights instantly and clears on release or when the touch becomes a drag. A *path preview before committing* is still not built. |
+| V-07 | P3 | No feedback on press. | **Partly fixed [T]**: the pressed cell highlights instantly and clears on release or when the touch becomes a drag. **Path preview built [T]**: pressing a cell shows the route a tap would add (blue line) or a red cross + reason if it would be refused; nothing changes until release (`ui_suite`: preview never mutates the plan). |
 | V-08 | P2 | **Onboarding / legibility of symbols:** nothing explained IN/EXIT/$/KEY/L/D/P/C/?, the guard triangle, ! and ?, stars or zoom. | **Fixed [T]**: "How to play" sheet from the menu (goal, planning, symbols, guards, stars, map controls, failure) + learning outcome on each briefing and menu card; the sheet is in the layout audit. Comprehension [–] (needs players). |
-| V-09 | P3 | Menu showed no overall progress. | **Fixed [T]**: "Stars: x / 15", per-mission outcome line. |
+| V-09 | P3 | Menu showed no overall progress. | **Fixed [T]**: "Stars: x / 21", per-mission outcome line. |
 
 ## 3. Touch ergonomics **[M]**
 

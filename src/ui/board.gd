@@ -6,6 +6,8 @@ const Vision = preload("res://src/sim/vision.gd")
 const MissionSchema = preload("res://src/sim/mission_schema.gd")
 
 signal cell_clicked(cell: Vector2i)
+signal cell_pressed(cell: Vector2i)   # a finger went down on a cell (preview what a tap would do)
+signal press_ended()                    # the press became a tap, a drag, a pinch or was released
 
 var mission
 var view: Dictionary = {}       # {guards:[{id,pos,facing,suspicion}], cameras:[...], player?:Vector2i, acquired?, has_key?}
@@ -33,6 +35,8 @@ const TAP_SLOP := 14.0   # px a finger may wobble and still count as a tap
 var prev_view: Dictionary = {}    # previous tick's positions: actors glide from these to `view` while blend < 1
 var blend := 1.0                 # 0..1 progress between prev_view and view (1 = snap; reduce-motion keeps it at 1)
 var alert_cells: Array = []      # cells to ring in red at a detection/contact moment (set by the replay)
+var preview_path: Array = []       # cells a tap would walk (drawn while the finger is down)
+var preview_blocked := false      # true if the tap would be refused
 var press_cell := Vector2i(-1, -1)   # cell under a finger that is currently down (instant tap feedback)
 var zoom := 1.0                  # 1.0 = whole map fits; > 1 magnifies for precise taps
 var pan := Vector2.ZERO          # screen-space offset of the magnified map (always clamped)
@@ -123,6 +127,9 @@ func _gui_input(event: InputEvent) -> void:
 			_pinch_start_zoom = zoom
 			_pinching = true
 			_pressing = false   # a pinch is never a tap
+			press_cell = Vector2i(-1, -1)
+			preview_path = []
+			press_ended.emit()
 		elif _touches.size() < 2 and _pinching and _touches.is_empty():
 			_pinching = false
 		return
@@ -149,11 +156,15 @@ func _gui_input(event: InputEvent) -> void:
 				_press_pos = event.position
 				var pc := cell_at(event.position)
 				press_cell = pc if mission.grid.in_bounds(pc) and _pressing else Vector2i(-1, -1)
+				if press_cell != Vector2i(-1, -1):
+					cell_pressed.emit(press_cell)
 				queue_redraw()
 			else:
 				var was_tap := _pressing and not _dragged and not _pinching
 				_pressing = false
 				press_cell = Vector2i(-1, -1)
+				preview_path = []
+				press_ended.emit()
 				queue_redraw()
 				if was_tap:
 					var c := cell_at(event.position)
@@ -163,6 +174,8 @@ func _gui_input(event: InputEvent) -> void:
 		if not _dragged and (event.position - _press_pos).length() > TAP_SLOP:
 			_dragged = true
 			press_cell = Vector2i(-1, -1)   # it became a drag: no tap highlight
+			preview_path = []
+			press_ended.emit()
 		if _dragged:
 			pan_by(event.relative)   # only has an effect while zoomed in; the map is clamped otherwise
 
@@ -272,6 +285,18 @@ func _draw() -> void:
 	_draw_overlays()
 
 func _draw_overlays() -> void:
+	if preview_path.size() > 0 or (preview_blocked and press_cell != Vector2i(-1, -1)):
+		var pts := PackedVector2Array()
+		pts.append(_center(plan_cells[plan_cells.size() - 1] if plan_cells.size() > 0 else mission.grid.entry))
+		for c in preview_path:
+			pts.append(_center(c))
+		if pts.size() > 1:
+			draw_polyline(pts, Color(0.35, 0.82, 1.0, 0.55), maxf(3.0, cell_px * 0.12))
+		if preview_blocked and press_cell != Vector2i(-1, -1):
+			var rc := _center(press_cell)   # refused: a red cross (shape, not just colour)
+			var r := cell_px * 0.3
+			draw_line(rc + Vector2(-r, -r), rc + Vector2(r, r), Color("ff5a5a"), 4.0)
+			draw_line(rc + Vector2(-r, r), rc + Vector2(r, -r), Color("ff5a5a"), 4.0)
 	if press_cell != Vector2i(-1, -1) and mission.grid.in_bounds(press_cell):
 		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.22))
 		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.9), false, 2.0)

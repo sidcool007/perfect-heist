@@ -9,7 +9,7 @@ const SaveManager = preload("res://src/app/save_manager.gd")
 const Sfx = preload("res://src/app/sfx.gd")
 const Board = preload("res://src/ui/board.gd")
 
-const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
+const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
 const PREVIEW_MAX := 90
 const BTN_H := 80          # touch target height (logical px at 1280x720, roughly 8 mm on a typical phone)
 const FONT := 26
@@ -199,6 +199,7 @@ func _btn(t: String, cb: Callable, w := 0) -> Button:
 
 func _say(t: String) -> void:
 	message.text = t
+	_place_toast()
 	toast.visible = t != ""
 	if t != "":
 		toast_timer.start()   # messages fade after a few seconds so they never hide the map for long
@@ -268,6 +269,8 @@ func _build_game(parent: Control) -> void:
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.cell_clicked.connect(_on_cell_clicked)
+	board.cell_pressed.connect(_on_cell_pressed)
+	board.press_ended.connect(func(): board.preview_path = []; board.preview_blocked = false; board.queue_redraw())
 	board_holder.add_child(board)
 
 	# top bar
@@ -308,15 +311,20 @@ func _build_game(parent: Control) -> void:
 
 	# toast
 	toast = PanelContainer.new()
-	toast.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)   # spans the width; sits above the bottom bar, off the map
-	toast.offset_bottom = -(BOTTOM_PLAN + 6)
-	toast.offset_left = 120
-	toast.offset_right = -120
-	toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # lives in the top-bar band: it can never cover a board cell
+	toast.offset_top = 6
+	toast.offset_bottom = TOP_H - 6
+	toast.clip_contents = true
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.add_child(toast)
 	message = Label.new()
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_font_size_override("font_size", 19)   # two lines + panel padding fit the 88 px band
+	message.max_lines_visible = 2   # the band is two lines tall: longer text ends in an ellipsis rather than growing over the map
+	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	message.custom_minimum_size = Vector2(120, 44)   # a real height, otherwise an autowrapping label collapses to 1 px inside the clipped band
+	message.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.add_child(message)
@@ -715,9 +723,18 @@ func _set_mode_ui() -> void:
 	result_btn.visible = mode == Mode.RESULT
 	board_holder.add_theme_constant_override("margin_top", TOP_H + 4)
 	board_holder.add_theme_constant_override("margin_bottom", BOTTOM_PLAN if plan else BOTTOM_OTHER)
-	toast.offset_bottom = -((BOTTOM_PLAN if plan else BOTTOM_OTHER) + 6)
+	_place_toast()
 	board_holder.add_theme_constant_override("margin_left", 8)
 	board_holder.add_theme_constant_override("margin_right", 8)
+
+## The toast occupies the top-bar band between the back button/title and the right-hand buttons that are visible in this mode.
+func _place_toast() -> void:
+	var reserve := 12.0
+	for b in [brief_btn, steps_btn, exec_btn, edit_btn, result_btn]:
+		if b != null and b.visible:
+			reserve += b.custom_minimum_size.x + 10.0
+	toast.offset_left = 200.0   # clear of the back button and the mission title
+	toast.offset_right = -reserve
 
 func load_mission(id: String) -> void:
 	var loaded = Mission.load_file("res://missions/%s.json" % id)
@@ -808,6 +825,19 @@ func _add(a: Dictionary) -> void:
 	var err: String = planner.try_append(a)
 	_say(err)
 	_refresh_plan()
+
+## While a finger is down in the plan phase, show the route a tap would add (or a red cross if it would be refused).
+func _on_cell_pressed(cell: Vector2i) -> void:
+	if mode != Mode.PLAN or sheet_open() or pending_throw:
+		board.preview_path = []
+		board.preview_blocked = false
+		return
+	var pv: Dictionary = planner.preview_move(cell)
+	board.preview_path = pv["path"]
+	board.preview_blocked = pv["error"] != ""
+	board.queue_redraw()
+	if pv["error"] != "":
+		_say(pv["error"])
 
 func _on_cell_clicked(cell: Vector2i) -> void:
 	if mode == Mode.PLAN and not sheet_open():

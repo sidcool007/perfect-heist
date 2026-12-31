@@ -11,7 +11,7 @@ const Solver = preload("res://src/sim/solver.gd")
 const Gen = preload("res://tests/mission_gen.gd")
 
 var t
-const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
 
 func run(runner) -> void:   # coroutine (UI part awaits frames)
 	t = runner

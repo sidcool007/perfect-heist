@@ -116,7 +116,7 @@ func _layout_audit() -> void:
 		all_problems.append_array(_audit(main, vp, tag + " menu"))
 		audits += 1
 		# --- plan screens in a mission with camera + intel + (m4) noisemaker
-		for mid in ["m3_vault", "m4_loading_dock"]:
+		for mid in ["m3_vault", "m4_loading_dock", "m5_penthouse", "m6_server_farm"]:
 			main.load_mission(mid)
 			await _settle()
 			all_problems.append_array(_audit(main, vp, "%s %s briefing-sheet" % [tag, mid]))
@@ -259,7 +259,7 @@ func _briefing_shows_learning_outcome() -> void:
 	main.save_path = "user://brief_%d.json" % OS.get_process_id()
 	t.root.add_child(main)
 	await _settle()
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
 		main.load_mission(id)
 		t.check(main.briefing.text.contains(main.mission.data["learning_outcome"]) and main.briefing.text.contains("You will learn"), "%s: the briefing states the learning outcome" % id)
 		main._close_sheet()
@@ -271,7 +271,7 @@ func _briefing_shows_learning_outcome() -> void:
 func _preview_equivalence() -> void:
 	Preview.clear_cache()
 	var missions := []
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
 		missions.append(Mission.load_file("res://missions/%s.json" % id))
 	for sd in range(1, 21):
 		var d := Gen.make(sd)
@@ -426,7 +426,7 @@ func _presentation() -> void:
 	t.root.add_child(main)
 	await _settle()
 	# --- menu: progress summary + what each mission teaches + how-to-play
-	t.check(main.stars_summary.text == "Stars: 0 / 15", "menu shows total stars (%s)" % main.stars_summary.text)
+	t.check(main.stars_summary.text == "Stars: 0 / %d" % (3 * main.MISSIONS.size()), "menu shows total stars (%s)" % main.stars_summary.text)
 	var card: Button = main.menu_list.get_node("Mission_m1_gallery")
 	t.check(card.text.contains("Study a guard") or card.text.split("\n").size() >= 3, "mission card shows what it teaches")
 	main._show_page("help", "How to play")
@@ -467,10 +467,49 @@ func _presentation() -> void:
 	t.check(not main.board.alert_cells.is_empty(), "seeking to the detection moment puts the ring on the board")
 	main.seek(float(maxi(det - 3, 0)), false)
 	t.check(main.board.alert_cells.is_empty(), "moving away from it clears the ring")
+	# --- path preview: pressing a cell shows the route a tap would add, without touching the plan
+	main.load_mission("m1_gallery")
+	main._close_sheet()
+	main.planner.clear()
+	var before: Array = main.planner.actions.duplicate(true)
+	var entry: Vector2i = main.mission.grid.entry
+	var target := Vector2i(-1, -1)
+	for y in main.mission.grid.height:
+		for x in main.mission.grid.width:
+			var c := Vector2i(x, y)
+			if target == Vector2i(-1, -1) and c.distance_to(entry) > 4 and main.mission.grid.is_walkable(c, false) and main.planner.preview_move(c)["error"] == "":
+				target = c
+	var pv: Dictionary = main.planner.preview_move(target)
+	t.check(pv["error"] == "" and pv["path"].size() > 0 and pv["path"][pv["path"].size() - 1] == target, "preview_move returns the walk to the tapped cell (%d steps)" % pv["path"].size())
+	t.check(main.planner.actions == before, "previewing never changes the plan")
+	var wall := Vector2i(-1, -1)
+	for y in main.mission.grid.height:
+		for x in main.mission.grid.width:
+			if wall == Vector2i(-1, -1) and not main.mission.grid.is_walkable(Vector2i(x, y), true):
+				wall = Vector2i(x, y)
+	var bad: Dictionary = main.planner.preview_move(wall)
+	t.check(bad["error"] != "" and bad["path"].is_empty(), "a wall tap previews as refused with a reason (%s)" % bad["error"])
+	main._on_cell_pressed(target)
+	t.check(main.board.preview_path.size() > 0 and not main.board.preview_blocked, "pressing a legal cell puts the route on the board")
+	main._on_cell_pressed(wall)
+	t.check(main.board.preview_blocked and main.board.preview_path.is_empty(), "pressing a wall marks it refused")
+	main.board.press_ended.emit()
+	t.check(main.board.preview_path.is_empty() and not main.board.preview_blocked, "releasing clears the preview")
+	main.mode = main.Mode.RUN
+	main._on_cell_pressed(target)
+	t.check(main.board.preview_path.is_empty(), "no preview outside planning")
+	main.mode = main.Mode.PLAN
 	# --- the toast sits above the bottom bar, not over the map
 	main._say("hello")
 	await _settle()
-	t.check(main.toast.get_global_rect().position.y > main.top_bar.get_global_rect().end.y + 40, "toast no longer overlays the top of the map")
+	var tr: Rect2 = main.toast.get_global_rect()
+	t.check(main.message.get_global_rect().size.y >= 30.0 and main.message.get_global_rect().size.x >= 120.0, "the toast label keeps a real size (%s); it must not collapse to a 1 px line" % [main.message.get_global_rect().size])
+	var board_top: float = main.board.get_global_rect().position.y   # the board control starts below the top band
+	var hits := 0
+	for b in [main.brief_btn, main.steps_btn, main.exec_btn, main.edit_btn, main.result_btn, main.back_btn]:
+		if b != null and b.is_visible_in_tree() and tr.intersects(b.get_global_rect()):
+			hits += 1
+	t.check(tr.end.y <= board_top + 1.0 and hits == 0, "toast stays in the top-bar band: never over a board cell (ends %.0f <= board top %.0f) or a button (%d overlaps)" % [tr.end.y, board_top, hits])
 	for suffix in ["", ".bak", ".tmp"]:
 		DirAccess.remove_absolute(main.save_path + suffix)
 	main.queue_free()

@@ -23,9 +23,8 @@
 - Whether close-range doubling (+2) is understandable to players; revisit after playtests.
 
 
-## Audit status (0.8.0)
+## Audit status (0.9.0)
 Open items are tracked with IDs in `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`, `UI_UX_AUDIT.md` and `RELEASE_READINESS.md`; the
-ordered plan is `IMPLEMENTATION_ROADMAP.md`. Headline open items: **E-05** (m2/m3 have one stealth
-approach), **R-03** (never run on a device), **R-01/R-02** (debug-signed, v2-only, no release keystore/AAB), **G-05** (no alert propagation),
-**V-02** (no animation). The older "solver may hit the state cap" note is superseded: a capped search now reports `status=limit` and is never
-treated as proof of unsolvability.
+ordered plan is `IMPLEMENTATION_ROADMAP.md`. Headline open items: **R-03** (never run on a device), **G-05** (no alert propagation — deferred on purpose), no screen-reader support (X-06), economy tuning
+(E-06/E-08) and campaign length (7 missions) need player data. Release signing, AAB and API-36 targeting are done (see `RELEASE_READINESS.md`). A capped
+search reports `status=limit` and is never treated as proof of unsolvability.

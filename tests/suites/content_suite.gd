@@ -7,7 +7,7 @@ const Plan = preload("res://src/sim/plan.gd")
 const Executor = preload("res://src/sim/executor.gd")
 
 var t
-const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
 
 func run(runner) -> void:
 	t = runner

@@ -1,5 +1,14 @@
 # Changelog — Perfect Heist
 
+## 0.9.0 — Content, release pipeline, completed UX (branch `audit/pre-playtest-hardening`)
+- **Campaign 5 → 7 missions:** *m5 The Penthouse* (two guards; the noisemaker is *required* for a clean run) and *m6 The Server Farm* (two cameras, four panels,
+  two guards). Order by measured solver effort: m1 → m1b → m2 → m4 → m3 → m5 → m6. Authored with the new `tools/try_mission.gd`; stars/par derived from the solver.
+  Found and fixed a fairness flaw: a guard patrol starting next to the entry made the first step a tick-0 contact.
+- **Path preview (V-07):** pressing a cell shows the route a tap would add, or a red cross with the reason; the plan is never touched.
+- **Release pipeline:** official Android SDK (`dl.google.com` allowed), JDK 17, Gradle AAB export, **target API 36** (Play's floor for new apps since 2026-08-31,
+  confirmed on Google's page), minSdk 21, signed v1–v3, no permissions; `tools/android/build_release.sh` refuses a keystore inside the repo. Version 0.9.0 / code 3.
+- **Store readiness docs:** `docs/PRIVACY_POLICY.md`, `docs/STORE_LISTING.md` (age-suitability self-assessment for 9+, data-safety answers, listing text), `QUALITY_SCORECARD.md`.
+
 ## 0.8.0 — Pre-playtest hardening (branch `audit/pre-playtest-hardening`)
 Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`, `UI_UX_AUDIT.md`, `RELEASE_READINESS.md`, `TEST_MATRIX.md`.
 - **A save integrity:** verified atomic saves, no destructive fallbacks, backup only from a valid primary, future-version lock, explicit v1→v2
@@ -18,7 +27,7 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
   The Vault: key-room panel = 3★ route (51 ticks), obvious lobby panel = valid 2★ route (75). Par: m1 47, m1b 46, m2 50, m4 62, m3 57.
 - **Presentation:** actors glide between ticks (+ Reduce motion setting), red rings on the detection/contact tick, press highlight, toast moved off the map,
   "How to play" sheet, menu shows total stars and what each mission teaches, 80 px buttons (audit floor 72 px). Guards-warning-guards (G-05) deliberately deferred.
-- Defects in my own tests fixed (T-01…T-04). **918 checks, 0 failed** (was 309 at the start of the audit).
+- Defects in my own tests fixed (T-01…T-04). **1073 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

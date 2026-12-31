@@ -1,3 +1,5 @@
 .godot/
 *.translation
 build/
+android/build/
+android/.build_version
