@@ -11,7 +11,7 @@ const Solver = preload("res://src/sim/solver.gd")
 const Gen = preload("res://tests/mission_gen.gd")
 
 var t
-const IDS := ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
 
 func run(runner) -> void:   # coroutine (UI part awaits frames)
 	t = runner
@@ -141,10 +141,11 @@ func _targeted_rejections() -> void:
 	_expect(_mut(m, ["equipment"], {"jetpack": 1}), "unknown equipment", "E_FIELD_UNKNOWN")
 	_expect(_mut(m, ["equipment"], {"noisemaker": -2}), "negative equipment count", "E_FIELD_RANGE")
 	_expect(_mut(m, ["equipment"], []), "equipment as list", "E_FIELD_TYPE")
-	_expect(_mut(m, ["intel", "items", 0, "target"], "ghost"), "intel target that does not exist", "E_REF_UNKNOWN")
-	_expect(_mut(m, ["intel", "items", 0, "cost"], 0), "free intel", "E_FIELD_RANGE")
-	_expect(_mut(m, ["intel", "points"], "two"), "intel points as text", "E_FIELD_TYPE")
-	var dupi: Dictionary = m.duplicate(true)
+	var v := _raw("m3_vault")   # the Vault is where intel is introduced
+	_expect(_mut(v, ["intel", "items", 0, "target"], "ghost"), "intel target that does not exist", "E_REF_UNKNOWN")
+	_expect(_mut(v, ["intel", "items", 0, "cost"], 0), "free intel", "E_FIELD_RANGE")
+	_expect(_mut(v, ["intel", "points"], "two"), "intel points as text", "E_FIELD_TYPE")
+	var dupi: Dictionary = v.duplicate(true)
 	dupi["intel"]["items"][1]["id"] = dupi["intel"]["items"][0]["id"]
 	_expect(dupi, "duplicate intel item ids", "E_ID_DUPLICATE")
 	_expect(_mut(m, ["par_ticks"], -5), "negative par", "E_FIELD_RANGE")
@@ -298,7 +299,7 @@ func _mission_fuzz() -> void:
 				rejected_structured += 1
 			else:
 				bad += 1
-	t.check(total == 600 and bad == 0, "mission fuzz: %d mutated missions, %d accepted (and simulated), %d rejected with structured errors, %d bad" % [total, accepted, rejected_structured, bad])
+	t.check(total == 150 * IDS.size() and bad == 0, "mission fuzz: %d mutated missions, %d accepted (and simulated), %d rejected with structured errors, %d bad" % [total, accepted, rejected_structured, bad])
 	t.check(accepted + rejected_structured == total and rejected_structured > 100 and accepted > 50, "fuzz exercised both outcomes (rejections=%d, accepted=%d; many mutations hit free-text fields and are legitimately accepted)" % [rejected_structured, accepted])
 	# whole-document garbage
 	for junk in [null, 1, "x", [], [[]], {"map": 5}, {"id": "a", "map": [[1]]}, {"id": "a", "map": ["###", "#S#", "###"], "guards": 5}, {"guards": [null]}]:
@@ -370,7 +371,7 @@ func _draft_fuzz() -> void:
 					bad += 1   # restored something that is not legal
 			elif errs.is_empty() or not pl.actions.is_empty() or not _well_formed(errs):
 				bad += 1
-	t.check(total == 480 and bad == 0, "draft fuzz: %d mutated drafts, %d restored (all legal), rest rejected cleanly, %d bad" % [total, restored, bad])
+	t.check(total == 120 * IDS.size() and bad == 0, "draft fuzz: %d mutated drafts, %d restored (all legal), rest rejected cleanly, %d bad" % [total, restored, bad])
 
 func _ui_missing_mission() -> void:
 	var main = load("res://src/ui/main.tscn").instantiate()

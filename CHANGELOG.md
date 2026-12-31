@@ -12,7 +12,9 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
 - **E content:** explicit par/star policy (`intended`, `max_stars`), 3★ references for every mission, learning outcome in the briefing. m1 par 40→46,
   m4 par 47→60 (policy change, documented). m4 `noise_spots` removed (unused).
 - **Accessibility:** explicit palette, measured contrast (25 pairs), accent EXECUTE button.
-- Defects in my own tests fixed (T-01…T-04). **782 checks, 0 failed** (was 309 at the start of the audit).
+- **Campaign (E-03/E-04):** new mission *m1b The Archive* (locked door + keycard only); intel moved from Back Office to the Vault; order is now
+  m1 → m1b → m2 → m4 → m3; teaching-order and effort-monotonicity are tested.
+- Defects in my own tests fixed (T-01…T-04). **835 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

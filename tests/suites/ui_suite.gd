@@ -258,7 +258,7 @@ func _briefing_shows_learning_outcome() -> void:
 	main.save_path = "user://brief_%d.json" % OS.get_process_id()
 	t.root.add_child(main)
 	await _settle()
-	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
 		main.load_mission(id)
 		t.check(main.briefing.text.contains(main.mission.data["learning_outcome"]) and main.briefing.text.contains("You will learn"), "%s: the briefing states the learning outcome" % id)
 		main._close_sheet()
@@ -270,7 +270,7 @@ func _briefing_shows_learning_outcome() -> void:
 func _preview_equivalence() -> void:
 	Preview.clear_cache()
 	var missions := []
-	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
 		missions.append(Mission.load_file("res://missions/%s.json" % id))
 	for sd in range(1, 21):
 		var d := Gen.make(sd)

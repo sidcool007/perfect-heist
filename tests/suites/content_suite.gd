@@ -7,7 +7,7 @@ const Plan = preload("res://src/sim/plan.gd")
 const Executor = preload("res://src/sim/executor.gd")
 
 var t
-const IDS := ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
 
 func run(runner) -> void:
 	t = runner
@@ -101,6 +101,51 @@ func _campaign() -> void:
 			ok = false
 		last = dv
 	t.check(ok, "declared difficulty is non-decreasing along the campaign order")
+	# teaching order (GDD section 14): no mission introduces more than 2 mechanics that no earlier mission had
+	var known := {}
+	var worst := 0
+	var intro_lines := []
+	for id in IDS:
+		var m = Mission.load_file("res://missions/%s.json" % id)
+		var feats := {}
+		if not m.data.get("guards", []).is_empty():
+			feats["patrol"] = true
+		if m.data.get("guards", []).size() > 1:
+			feats["second_guard"] = true
+		if not m.data.get("cameras", []).is_empty():
+			feats["camera"] = true
+			for c in m.data["cameras"]:
+				if c.has("panel"):
+					feats["camera_panel"] = true
+		if m.grid.key_cell != Vector2i(-1, -1):
+			feats["keycard"] = true
+		if str(m.data["map"]).contains("L"):
+			feats["locked_door"] = true
+		if m.noisemakers > 0:
+			feats["noisemaker"] = true
+		if not m.data.get("intel", {}).get("items", []).is_empty():
+			feats["intel"] = true
+		var fresh := []
+		for f in feats:
+			if not known.has(f):
+				fresh.append(f)
+				known[f] = true
+		worst = maxi(worst, fresh.size())
+		intro_lines.append("%s introduces %s" % [id, fresh])
+		t.check(fresh.size() <= 2, "%s introduces at most 2 new mechanics (%s)" % [id, fresh])
+	t.check(worst <= 2, "teaching order: %s" % [intro_lines])
+	# measured search effort (a rough, objective difficulty proxy) never drops along the campaign
+	var last_effort := 0
+	var monotone := true
+	var efforts := []
+	for id in IDS:
+		var mm = Mission.load_file("res://missions/%s.json" % id)
+		var e: int = Solver.solve(mm)["states"]
+		efforts.append(e)
+		if e < last_effort:
+			monotone = false
+		last_effort = e
+	t.check(monotone, "solver effort is non-decreasing along the campaign order %s" % [efforts])
 	# every mission after the first is unlockable only by clearing the previous one (progression gate exists)
 	var SaveManager = preload("res://src/app/save_manager.gd")
 	var sm = SaveManager.new("user://content_gate_%d.json" % OS.get_process_id())

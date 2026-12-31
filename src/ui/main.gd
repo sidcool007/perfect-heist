@@ -9,7 +9,7 @@ const SaveManager = preload("res://src/app/save_manager.gd")
 const Sfx = preload("res://src/app/sfx.gd")
 const Board = preload("res://src/ui/board.gd")
 
-const MISSIONS := ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]
+const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
 const PREVIEW_MAX := 90
 const BTN_H := 72          # touch target height (logical px at 1280x720, roughly 8 mm on a typical phone)
 const FONT := 26

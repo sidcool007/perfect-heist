@@ -1,0 +1,406 @@
+{
+ "alt_bans": [
+  {
+   "cells": [
+    [
+     7,
+     2
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no upper lobby door"
+  },
+  {
+   "cells": [
+    [
+     7,
+     4
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no lower lobby door"
+  }
+ ],
+ "briefing": "The archive room is behind a locked door. The keycard is in the records office next door. One guard walks the lobby.",
+ "difficulty": 2,
+ "guards": [
+  {
+   "id": "g1",
+   "patrol": [
+    [
+     6,
+     1
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "vision_range": 6
+  }
+ ],
+ "hint": "Fetch the keycard (KEY) from the records office, then open the red locked door (L). Two doors connect the lobby and the office; use whichever suits the guard's timing.",
+ "id": "m1b_archive",
+ "known_failures": [
+  {
+   "actions": [
+    {
+     "cell": [
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      15,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      1,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "expect_reason": "detected",
+   "name": "walk straight through the lobby"
+  }
+ ],
+ "learning_outcome": "Locked doors and keycards: fetch the key first, then open the way, while a guard patrols the lobby.",
+ "map": [
+  "##################",
+  "#S.....#K....#...#",
+  "#......D.....L.T.#",
+  "#......#.....#...#",
+  "#X.....D.....#...#",
+  "##################"
+ ],
+ "name": "The Archive",
+ "par_ticks": 45,
+ "reference_solutions": [
+  {
+   "actions": [
+    {
+     "cell": [
+      6,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      12,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      15,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      5,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      5,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest approach",
+   "stars": 1,
+   "ticks": 39
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      6,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      12,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      15,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      12,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      7,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      1,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest unseen approach (3-star route)",
+   "stars": 3,
+   "ticks": 39
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      6,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      12,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      15,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      12,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no upper lobby door",
+   "stars": 3,
+   "ticks": 41
+  }
+ ],
+ "rules": {
+  "acquire_ticks": 2,
+  "close_range": 2,
+  "max_ticks": 150,
+  "suspicion_threshold": 3
+ },
+ "unseen_fastest": 39
+}

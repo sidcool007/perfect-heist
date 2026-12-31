@@ -66,25 +66,8 @@
    "vision_range": 8
   }
  ],
- "hint": "Grab the keycard (KEY) to open the locked red door. The camera sweeps the office: disable it at its panel (P), or slip through while it looks at the wall. You have 1 intelligence point: investigate the guard or the camera; the other stays a mystery until you run the plan.",
+ "hint": "Grab the keycard (KEY) to open the locked red door. The camera sweeps the office: disable it at its panel (P), or slip through while it looks at the wall.",
  "id": "m2_back_office",
- "intel": {
-  "items": [
-   {
-    "cost": 1,
-    "id": "i_g1",
-    "label": "Corridor guard patrol",
-    "target": "g1"
-   },
-   {
-    "cost": 1,
-    "id": "i_c1",
-    "label": "Office camera sweep",
-    "target": "c1"
-   }
-  ],
-  "points": 1
- },
  "known_failures": [
   {
    "actions": [
@@ -130,7 +113,7 @@
    "name": "rush straight in"
   }
  ],
- "learning_outcome": "Doors and access: gather a keycard, and choose between disabling a camera or timing its sweep.",
+ "learning_outcome": "Cameras and their panels: disable a camera at its panel, or accept the risk of crossing its sweep.",
  "map": [
   "######################",
   "#S....#K....#........#",

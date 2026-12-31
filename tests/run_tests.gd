@@ -206,7 +206,7 @@ func test_determinism_and_replay() -> void:
 	check(s.state_key() == c.state_key() and str(s.trace) == str(c.trace), "clone evolves identically")
 
 func test_missions() -> void:
-	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
 		print("mission ", id)
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var g = m.grid
@@ -369,7 +369,7 @@ func test_app_layer() -> void:
 	await process_frame
 	await process_frame
 	check(m2.mode == m2.Mode.MENU, "app starts on campaign menu")
-	check(not m2.menu_list.get_node("Mission_m1_gallery").disabled and m2.menu_list.get_node("Mission_m2_back_office").disabled, "mission 2 locked until mission 1 is cleared")
+	check(not m2.menu_list.get_node("Mission_m1_gallery").disabled and m2.menu_list.get_node("Mission_m1b_archive").disabled, "mission 2 locked until mission 1 is cleared")
 	m2.load_mission("m1_gallery")
 	for a in m2.mission.data["reference_solutions"][0]["actions"]:
 		m2.planner.try_append(a)
@@ -379,7 +379,7 @@ func test_app_layer() -> void:
 	m2.show_menu("")
 	await process_frame
 	await process_frame
-	check(not m2.menu_list.get_node("Mission_m2_back_office").disabled, "mission 2 unlocked after clearing mission 1")
+	check(not m2.menu_list.get_node("Mission_m1b_archive").disabled, "mission 2 unlocked after clearing mission 1")
 	check(m2.event_list.item_count >= 0, "event list built")
 	var reloaded = SaveManager.new(m2.save_path)
 	reloaded.load_data()
@@ -455,7 +455,7 @@ func test_noisemaker() -> void:
 
 func test_stars() -> void:
 	print("star model")
-	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var un = Solver.solve(m, [], 400000, true)
 		check(un["solved"], id + ": an unseen solution exists (2 stars achievable)")
@@ -475,7 +475,7 @@ func test_stars() -> void:
 
 func test_intel() -> void:
 	print("intelligence")
-	for id in ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var intel: Dictionary = m.data.get("intel", {})
 		var ids := []
@@ -581,7 +581,7 @@ func test_mobile() -> void:
 	var labels := []
 	for b in main.toolbar.get_children():
 		labels.append(b.text)
-	check(labels.has("Disable cam c1") and labels.has("Intel") and not labels.has("Throw noise"), "toolbar matches mission features (camera + intel, no noisemaker)")
+	check(labels.has("Disable cam c1") and not labels.has("Intel") and not labels.has("Throw noise"), "toolbar matches mission features (camera only: no intel, no noisemaker)")
 	main._close_sheet()
 	check(not main.sheet_open(), "sheet closes")
 	main._show_page("steps", "Your plan")

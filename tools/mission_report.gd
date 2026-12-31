@@ -5,7 +5,7 @@ const Mission = preload("res://src/sim/mission.gd")
 const Solver = preload("res://src/sim/solver.gd")
 const Plan = preload("res://src/sim/plan.gd")
 const Executor = preload("res://src/sim/executor.gd")
-const IDS := ["m1_gallery", "m2_back_office", "m3_vault", "m4_loading_dock"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault"]
 
 func _init() -> void:
 	print("| mission | map | guards | cams | door/key | noise | intel pts/items | fastest | unseen fastest | par | seen-penalty | solver states (fastest/unseen) | approaches solvable |")
