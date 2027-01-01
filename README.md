@@ -1,6 +1,6 @@
 # Perfect Heist
 
-Offline-first tactical heist planning puzzle (Godot 4.3 / GDScript). Plan a route, watch it run, learn from why it failed.
+Offline-first tactical heist planning puzzle (Godot 4.3 / GDScript) with a "blueprint noir" look: see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Plan a route, watch it run, learn from why it failed.
 Design source: the Perfect Heist GDD; decisions in [SSOT.md](SSOT.md).
 
 ## Status
@@ -8,10 +8,11 @@ Playable prototype with seven solver-validated missions, a mobile-first landscap
 validation, and a measured pre-playtest audit. **Not yet run on a real Android device** and **not human-playtested**; see
 [PRE_PLAYTEST_READINESS_AUDIT.md](PRE_PLAYTEST_READINESS_AUDIT.md) for the verdict and [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for what is left.
 
-![Menu with progress and lessons](docs/screenshots/phone_menu.png)
-![Planning, with pinch-zoom for precise taps](docs/screenshots/phone_zoom.png)
-![The detection moment, ringed](docs/screenshots/phone_alert.png)
-![How to play](docs/screenshots/phone_help.png)
+![Title screen](docs/screenshots/title.png)
+![Case files](docs/screenshots/cases.png)
+![Planning](docs/screenshots/plan.png)
+![Running a plan](docs/screenshots/run.png)
+![Mission report](docs/screenshots/report_success.png)
 
 ## Play (mobile-first, landscape)
 Built for phones: the board fills the screen, actions live in a thumb-reachable bottom toolbar (80 px targets), and briefing /

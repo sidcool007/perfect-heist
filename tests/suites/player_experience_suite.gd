@@ -88,6 +88,7 @@ func run(runner) -> void:
 	main._refresh_plan()
 	main._execute()
 	main.seek(1.0e9, false)
+	await t.create_timer(0.9).timeout   # the verdict stamp lands, then the closing sound plays
 	t.check(main.detail.text.contains("Where it went wrong") and _leaks(main.detail.text.replace("[", " ")).is_empty(), "the debrief sheet shows plain wording (leaks: %s)" % [_leaks(main.detail.text)])
 	t.check(not main.detail.text.contains("Stuck?"), "no 'stuck' nudge after a single failure")
 	t.check(main.sfx_log.size() > 0 and main.sfx_log[main.sfx_log.size() - 1] == "fail", "a failed run ends with the fail sting, not the detection sting playing over it (%s)" % [main.sfx_log])

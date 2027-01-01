@@ -14,8 +14,8 @@ static func plain(s: String) -> String:
 		["\\bTick\\b", "Step"],
 		["\\bg(\\d+)\\b", "guard $1"],
 		["\\bc(\\d+)\\b", "camera $1"],
-		["camera camera", "camera"],
-		["guard guard", "guard"],
+		["([Cc])amera camera", "$1amera"],
+		["([Gg])uard guard", "$1uard"],
 	]:
 		var re := RegEx.new()
 		re.compile(rule[0])

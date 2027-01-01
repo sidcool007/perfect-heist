@@ -5,6 +5,7 @@ extends RefCounted
 
 const Main = preload("res://src/ui/main.gd")
 const Board = preload("res://src/ui/board.gd")
+const Style = preload("res://src/ui/style.gd")
 const Sfx = preload("res://src/app/sfx.gd")
 const Mission = preload("res://src/sim/mission.gd")
 const Plan = preload("res://src/sim/plan.gd")
@@ -45,8 +46,19 @@ func _contrast() -> void:
 		["success text on sheet", Main.C_GOOD, Main.C_PANEL, 4.5],
 		["failure text on sheet", Main.C_BAD, Main.C_PANEL, 4.5],
 		["banner text on error banner", Main.C_TEXT, Main.C_BANNER, 4.5],
-		["EXECUTE text on accent", Main.C_TEXT, Main.C_ACCENT, 4.5],
-		["EXECUTE text on accent (hover/pressed)", Main.C_TEXT, Main.C_ACCENT_HOVER, 4.5],
+		["EXECUTE ink on amber key", Style.INK, Main.C_ACCENT, 4.5],
+		["EXECUTE ink on amber key (hover)", Style.INK, Main.C_ACCENT_HOVER, 4.5],
+		["EXECUTE ink on amber key (pressed)", Style.INK, Style.AMBER_DK, 4.5],
+		["case-file card text", Style.PAPER_INK, Style.PAPER, 4.5],
+		["case-file card secondary text", Style.PAPER_DIM, Style.PAPER, 4.5],
+		["case-file status chip", Color("b3370f"), Style.PAPER, 4.5],
+		["case-file star (graphic) on paper", Color("e08a00"), Style.PAPER, 2.0],
+		["locked case text", Style.TEXT_DIM, Color("101a30"), 4.5],
+		["timeline readout amber on background", Style.AMBER, Style.INK, 4.5],
+		["cyan heading on sheet", Style.CYAN, Main.C_PANEL, 4.5],
+		["tool-button label", Style.TEXT, Style.PANEL_2, 4.5],
+		["success stamp on its tint", Style.GREEN, Style.PANEL, 4.5],
+		["failure stamp on its tint", Style.RED, Style.PANEL, 4.5],
 		["board text", Board.C_TEXT, floor_c, 4.5],
 		["entry label", Board.C_PLAYER, floor_c, 4.5],
 		["guard glyph", Board.C_GUARD, floor_c, 3.0],
@@ -91,7 +103,7 @@ func _colour_independence() -> void:
 	t.check(src.contains('_label(pc, "P"') and src.contains('"KEY"') and src.contains('"EXIT"') and src.contains('"IN"'), "panels, keycards, exit and entry are text-labelled")
 	var ui := FileAccess.get_file_as_string("res://src/ui/main.gd")
 	t.check(ui.contains('static func star_text') and ui.contains('"[*]".repeat(n)'), "stars are plain text '[*]' (no glyph or colour dependence)")
-	t.check(ui.contains('"[OK]"') and ui.contains('"[--]"'), "result criteria use [OK]/[--] text, not only green/red")
+	t.check(ui.contains('Art.icon("check" if met else "close"') and ui.contains("func _objective_row"), "result criteria are icon rows (a tick or a cross) next to the text, not only green/red")
 
 func _audio_independence() -> void:
 	# every sound-producing event must also be visible as text: listed in the debrief's key moments (so a deaf/muted player misses nothing)

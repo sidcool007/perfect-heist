@@ -56,6 +56,7 @@ func _run() -> void:
 	await preload("res://tests/suites/audio_suite.gd").new().run(self)
 	await preload("res://tests/suites/tutorial_suite.gd").new().run(self)
 	await preload("res://tests/suites/player_experience_suite.gd").new().run(self)
+	await preload("res://tests/suites/design_suite.gd").new().run(self)
 	preload("res://tests/suites/guard_suite.gd").new().run(self)
 	await preload("res://tests/suites/board_suite.gd").new().run(self)
 	test_cameras_doors_keys()
@@ -371,14 +372,21 @@ func test_app_layer() -> void:
 	root.add_child(m2)
 	await process_frame
 	await process_frame
-	check(m2.mode == m2.Mode.MENU, "app starts on campaign menu")
+	check(m2.mode == m2.Mode.MENU and m2.title.visible, "app starts on the title screen")
+	m2.show_cases()
+	await process_frame
 	check(not m2.menu_list.get_node("Mission_m1_gallery").disabled and m2.menu_list.get_node("Mission_m1b_archive").disabled, "mission 2 locked until mission 1 is cleared")
 	m2.load_mission("m1_gallery")
 	for a in m2.mission.data["reference_solutions"][0]["actions"]:
 		m2.planner.try_append(a)
 	m2._execute(); m2._advance_to(100000.0)
 	check(m2.save_mgr.stars("m1_gallery") >= 1, "result recorded in save")
-	check(m2.detail.text.contains("Never seen"), "result screen lists star criteria")
+	var objs := []
+	for row in m2.obj_box.get_children():
+		for ch in row.get_children():
+			if ch is Label:
+				objs.append(ch.text)
+	check(m2.obj_box.visible and objs.has("Never seen") and objs.size() == 3, "result screen lists the three star criteria (%s)" % [objs])
 	m2.show_menu("")
 	await process_frame
 	await process_frame

@@ -79,3 +79,11 @@ Files `tests/suites/accessibility_suite.gd` (16). **Not** a substitute for testi
 ## 5. What was *not* audited
 Real-device rendering, font fallback on OEM skins, gesture feel (pinch smoothness, accidental taps), one-handed reach, glare/outdoor contrast, haptics,
 language/localisation, cognitive load and comprehension (does a new player understand the vision cone? is the debrief enough?). These need users.
+
+
+## Addendum — 0.10.0 overhaul (the owner judged the UI "not at all appealing")
+The previous UI was functional but had no identity (flat grey rectangles, system font, text-only mission list, no reward moments). It was rebuilt as "Blueprint noir"
+(see `DESIGN_SYSTEM.md`). Evidence: renders in `docs/screenshots/` and `docs/store/`; `design_suite` (44), `ui_suite` (62: 155-screen layout audit incl. the new screens),
+`accessibility_suite` (37 contrast pairs). **Limits:** appeal is a judgement, verified only by my own review of renders; no real players, no device, no designer.
+New defects found and fixed while building it: route drawn as straight lines through walls; coaching/route-chip text overlap; result sheet overflow on short screens;
+"camera camera" wording; legacy tests pinned to the old menu.

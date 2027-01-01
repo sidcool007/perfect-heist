@@ -426,9 +426,15 @@ func _presentation() -> void:
 	t.root.add_child(main)
 	await _settle()
 	# --- menu: progress summary + what each mission teaches + how-to-play
-	t.check(main.stars_summary.text == "Stars: 0 / %d" % (3 * main.MISSIONS.size()), "menu shows total stars (%s)" % main.stars_summary.text)
+	t.check(main.title.stars_label.text == "0 / %d" % (3 * main.MISSIONS.size()) and main.title.play_btn.text.contains("PLAY"), "title shows total stars and a PLAY button on a fresh save (%s / %s)" % [main.title.stars_label.text, main.title.play_btn.text])
+	main.show_cases()
+	await _settle()
+	t.check(main.stars_summary.text == "0 / %d" % (3 * main.MISSIONS.size()), "case files show total stars (%s)" % main.stars_summary.text)
 	var card: Button = main.menu_list.get_node("Mission_m1_gallery")
-	t.check(card.text.contains("Study a guard") or card.text.split("\n").size() >= 3, "mission card shows what it teaches")
+	var texts := []
+	for n in card.find_children("*", "Label", true, false):
+		texts.append(n.text)
+	t.check(texts.any(func(x): return x.contains("CASE 01")) and texts.any(func(x): return x.length() > 25), "mission card shows its case number and what it teaches (%s)" % [texts])
 	main._show_page("help", "How to play")
 	t.check(main.sheet_open() and main.HELP_TEXT.contains("Pinch") and main.HELP_TEXT.contains("EXECUTE") and main.HELP_TEXT.contains("3 stars") and main.HELP_TEXT.contains("D door"), "help sheet explains goal, symbols, guards, stars and zoom")
 	main._close_sheet()
@@ -508,6 +514,11 @@ func _presentation() -> void:
 	main._flash(Color("ff4d4d"))
 	t.check(not main.flash.visible, "reduce-motion suppresses the flash")
 	main.save_mgr.set_setting("reduce_motion", false)
+	# --- the route chip and the toast never show text on top of each other
+	main._say("a message")
+	t.check(main.toast.visible and main.route_chip.modulate.a == 0.0, "while a toast shows, the route chip is hidden")
+	main.toast_timer.timeout.emit()
+	t.check(not main.toast.visible and main.route_chip.modulate.a == 1.0, "when the toast fades, the chip returns")
 	# --- the toast sits above the bottom bar, not over the map
 	main._say("hello")
 	await _settle()

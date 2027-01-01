@@ -1,9 +1,9 @@
 # Perfect Heist — Test Matrix
 
 **Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
-**One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience>`.
+**One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience|design>`.
 `run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
-error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1208 checks, 0 failed, exit 0.**
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1255 checks, 0 failed, exit 0.**
 
 ## Suites
 
@@ -13,12 +13,13 @@ error inside a test coroutine would otherwise hide behind a green summary). Late
 | `tests/suites/save_suite.gd` | **A** | 99 | <1 s | atomic verified saves; never copy invalid→backup; never delete the primary; future-version lock (byte-for-byte); migrations; per-section validation; banner/retry; debounce | `FaultyFS` injects error/torn/corrupt/crash on any op; **exhaustive crash after each of 14 fs ops**; 25 trials × 8 saves of random faults |
 | `tests/suites/solver_suite.gd` | **B** | 34 | ~90 s | A* == exhaustive BFS on optimal ticks/solvability (plain, banned-cell, unseen variants); replay through simulation; heuristic admissible+consistent; complete & validated noisemaker candidates; status semantics; pinned counter-examples to the old solver | `tests/reference_bfs.gd` shares no solver logic; 8 pinned seeds exercise relaxation; seeds 360/5/8/19/24 are old-solver failures |
 | `tests/suites/schema_suite.gd` | **C** | 183 | ~7 s | strict schema (44 targeted cases + roots), `load_file` failures, 30+ junk plan shapes, 20 junk drafts, **750 mutated missions / 600+ mutated plans / 600 mutated drafts (150 / 120 per mission)**, UI survives a missing mission | accepted mutants are also built, simulated and searched; every error has code+path+message |
-| `tests/suites/ui_suite.gd` | **D** | 59 | ~3 s | layout audit (85 screens × 5 viewport/scale configs: clipping, overlap, touch ≥72 px, text fit); modal behaviour; cached preview == uncached == authoritative sim (every tick, 24 missions); replay seek/audio sync (300 random seeks); briefing shows learning outcome | **3 injected defects must be reported**; the audit caught a real overflow (D-07) |
+| `tests/suites/ui_suite.gd` | **D** | 62 | ~3 s | layout audit (85 screens × 5 viewport/scale configs: clipping, overlap, touch ≥72 px, text fit); modal behaviour; cached preview == uncached == authoritative sim (every tick, 24 missions); replay seek/audio sync (300 random seeks); briefing shows learning outcome | **3 injected defects must be reported**; the audit caught a real overflow (D-07) |
 | `tests/suites/board_suite.gd` | **D** | 34 | ~1 s | zoom/pan geometry, anchor stability, clamping, tap vs drag vs wobble, wheel, pinch in/out, no-tap-after-pinch, zoomed tap → exact planner cell | synthetic `InputEvent*` objects |
 | `tests/suites/content_suite.gd` | **E** | 201 | ~7 s | per mission: references reproduce & document their stars; ≥1 reference earns 3★; no duplicates; known failures reproduce their cause; approaches legal & avoid banned cells; `max_stars` and par policy equal solver-derived values; difficulty non-decreasing; **≤ 2 new mechanics per mission; solver effort non-decreasing along the campaign**; campaign gate | data-driven: new missions are covered automatically |
 | `tests/suites/accessibility_suite.gd` | **X** | 16 | <1 s | measured WCAG contrast for 25 pairs; colour-independence properties of the drawing code; audio independence; text-scale range | contrast function checked against 21:1 and 4.48:1; old menu colours must fail AA |
 | `tests/suites/audio_suite.gd` | **X** | 36 | ~3 s | synth determinism, music = whole bars with silent seam, audible every bar, never clips, every event maps to an existing sound | (sound quality itself is not tested) |
 | `tests/suites/player_experience_suite.gd` | **D** | 73 | ~3 s | plain-language debrief for every known failure, opt-in tiered hints, live projection == EXECUTE on every mission, chip/marker visible, fail sting not cut off | jargon regex set |
+| `tests/suites/design_suite.gd` | **D** | 44 | ~6 s | fonts load (no silent fallback), every icon/sprite has pixels, theme variations, route = continuous walk on every mission, title/case-file navigation + locks, report stamp/stars/objective rows, motion helpers honour Reduce motion, confetti only for 3★ | — |
 | `tests/suites/tutorial_suite.gd` | **D** | 17 | <1 s | pure step function + integration (persists through toasts, completes on EXECUTE, replay via Settings, other missions un-coached) | — |
 | `tests/suites/guard_suite.gd` | **G** | 21 | <1 s | repeated detection, multiple guards, overlapping distractions, noise vs lost sight, patrol recovery, unreachable targets, shared tiles; **random-play invariant fuzz** (1,418 ticks, 250 detour ticks, 0 violations) and determinism | two identical random runs must produce identical traces |
 

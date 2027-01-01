@@ -1,5 +1,16 @@
 # Changelog — Perfect Heist
 
+## 0.10.0 — UI/UX overhaul ("Blueprint noir")
+- **Design system** (`DESIGN_SYSTEM.md`): tokens, two bundled OFL fonts (Bebas Neue + Barlow), themed button variations (Primary/Tool/Ghost/Card), timeline slider, toggles.
+- **Art library**: ~30 SVG icons + 11 board sprites rasterised on demand (tested to produce real pixels).
+- **Title screen**: animated blueprint heist, logo lockup, PLAY/CONTINUE. **Case files**: manila cards with blueprint map thumbnails, star stamps and locks.
+- **HUD**: icon tool palette, display-face case title, amber EXECUTE key, styled timeline, icon run controls.
+- **Board**: blueprint walls + depth, sprites for everything, crisp spotlight cone edges, **route drawn along the real walkable path** (was straight lines through walls).
+- **Mission report**: rubber-stamp verdict, popping stars with rising chimes, icon checklist, shake + vibration on failure, confetti on 3★.
+- **Motion layer**: press squish, screen fades, sheet rise, all off under Reduce motion. New icon, boot splash (no default engine splash).
+- Briefing restructured (case number, star-rule cards); route chip no longer overlaps the toast; plain-text "camera camera" bug fixed; result sheet has a compact mode for short screens.
+- 37 contrast pairs asserted (was 25); new `design_suite` (44 checks).
+
 ## 0.9.0 — Content, release pipeline, completed UX (branch `audit/pre-playtest-hardening`)
 - **Campaign 5 → 7 missions:** *m5 The Penthouse* (two guards; the noisemaker is *required* for a clean run) and *m6 The Server Farm* (two cameras, four panels,
   two guards). Order by measured solver effort: m1 → m1b → m2 → m4 → m3 → m5 → m6. Authored with the new `tools/try_mission.gd`; stars/par derived from the solver.
@@ -36,7 +47,7 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
   The Vault: key-room panel = 3★ route (51 ticks), obvious lobby panel = valid 2★ route (75). Par: m1 47, m1b 46, m2 50, m4 62, m3 57.
 - **Presentation:** actors glide between ticks (+ Reduce motion setting), red rings on the detection/contact tick, press highlight, toast moved off the map,
   "How to play" sheet, menu shows total stars and what each mission teaches, 80 px buttons (audit floor 72 px). Guards-warning-guards (G-05) deliberately deferred.
-- Defects in my own tests fixed (T-01…T-04). **1208 checks, 0 failed** (was 309 at the start of the audit).
+- Defects in my own tests fixed (T-01…T-04). **1255 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

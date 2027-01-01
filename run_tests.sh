@@ -5,6 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 OUT="$(mktemp)"
+"${GODOT:-godot}" --headless --path . --import > /dev/null 2>&1   # fonts/images must be imported once on a fresh checkout
 "${GODOT:-godot}" --headless --path . -s res://tests/run_tests.gd 2>&1 | tee "$OUT"
 STATUS=${PIPESTATUS[0]}
 if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|^ERROR:" "$OUT"; then

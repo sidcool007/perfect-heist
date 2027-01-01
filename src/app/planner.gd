@@ -163,6 +163,26 @@ func projection() -> Dictionary:
 		return seen
 	return {"status": "clear", "steps": sim.tick}
 
+## The cells the player will actually walk (shortest paths the engine uses), starting at the entry: for drawing the route.
+## Waypoints (the tapped cells) are returned separately so the board can mark them.
+func route() -> Dictionary:
+	var pos: Vector2i = mission.grid.entry
+	var key := false
+	var cells: Array = [pos]
+	var nodes: Array = []
+	for a in actions:
+		match str(a.get("type", "")):
+			"move_to":
+				var to := Vector2i(int(a["cell"][0]), int(a["cell"][1]))
+				var path = Pathfinding.path(mission.grid, pos, to, key)
+				if path != null:
+					cells.append_array(path)
+					pos = to
+					nodes.append(to)
+			"pickup":
+				key = true
+	return {"cells": cells, "nodes": nodes}
+
 func run() -> Dictionary:
 	return Executor.run(mission, Plan.from_array(actions))
 

@@ -1,7 +1,7 @@
 # Perfect Heist — Pre-Playtest Readiness Audit
 
 **Branch:** `audit/pre-playtest-hardening` (from `main` @ `fc7550c`) · **Date:** 2026-12-31 · **Engine:** Godot 4.3 (headless)
-**Regression:** `./run_tests.sh` → **1208 checks, 0 failed**, exit 0, no engine script errors (script errors fail the run).
+**Regression:** `./run_tests.sh` → **1255 checks, 0 failed**, exit 0, no engine script errors (script errors fail the run).
 
 > **Honesty statement.** Everything marked *Verified* below was verified by an automated test or measurement that was actually run, and the
 > evidence is named. Nothing here was verified on an Android device, by a screen reader, by colour-vision-deficient players, or by human
