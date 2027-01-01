@@ -1,6 +1,6 @@
 # Baseline c73351c (2027-01-01T15:30:21.564140Z)
 
-Status **PASS** — full run: 1671 passed, 0 failed (including standalone-suite re-runs), 0 engine error lines, core exit 0.
+Status **PASS** — full run: 1671 passed, 0 failed, 0 engine error lines, core exit 0.
 
 Commit `c73351c290ac760781a05dfc10ab6bc69dd3c4c6`, branch `phase0/baseline-ci-sdk`, dirty files 7, version/name="0.11.0", 4.3.stable.official.77dcf97d8.
 
