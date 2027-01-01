@@ -1,9 +1,9 @@
 # Perfect Heist — Test Matrix
 
 **Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
-**One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial>`.
+**One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience>`.
 `run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
-error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1135 checks, 0 failed, exit 0.**
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1208 checks, 0 failed, exit 0.**
 
 ## Suites
 
@@ -18,11 +18,12 @@ error inside a test coroutine would otherwise hide behind a green summary). Late
 | `tests/suites/content_suite.gd` | **E** | 201 | ~7 s | per mission: references reproduce & document their stars; ≥1 reference earns 3★; no duplicates; known failures reproduce their cause; approaches legal & avoid banned cells; `max_stars` and par policy equal solver-derived values; difficulty non-decreasing; **≤ 2 new mechanics per mission; solver effort non-decreasing along the campaign**; campaign gate | data-driven: new missions are covered automatically |
 | `tests/suites/accessibility_suite.gd` | **X** | 16 | <1 s | measured WCAG contrast for 25 pairs; colour-independence properties of the drawing code; audio independence; text-scale range | contrast function checked against 21:1 and 4.48:1; old menu colours must fail AA |
 | `tests/suites/audio_suite.gd` | **X** | 36 | ~3 s | synth determinism, music = whole bars with silent seam, audible every bar, never clips, every event maps to an existing sound | (sound quality itself is not tested) |
+| `tests/suites/player_experience_suite.gd` | **D** | 73 | ~3 s | plain-language debrief for every known failure, opt-in tiered hints, live projection == EXECUTE on every mission, chip/marker visible, fail sting not cut off | jargon regex set |
 | `tests/suites/tutorial_suite.gd` | **D** | 17 | <1 s | pure step function + integration (persists through toasts, completes on EXECUTE, replay via Settings, other missions un-coached) | — |
 | `tests/suites/guard_suite.gd` | **G** | 21 | <1 s | repeated detection, multiple guards, overlapping distractions, noise vs lost sight, patrol recovery, unreachable targets, shared tiles; **random-play invariant fuzz** (1,418 ticks, 250 detour ticks, 0 violations) and determinism | two identical random runs must produce identical traces |
 
 ## Tools (evidence generators, not part of the regression run)
-`tools/diff_solver.gd -- <first> <count>` (large differential run; last: seeds 100–249 → 145 compared, **0 mismatches**), `tools/analyze.gd <mission>
+`tools/player_bots.gd` (simulated players), `tools/try_mission.gd`, `tools/diff_solver.gd -- <first> <count>` (large differential run; last: seeds 100–249 → 145 compared, **0 mismatches**), `tools/analyze.gd <mission>
 [--write-par] [--write-refs]`, `tools/mission_report.gd`, `tools/mobile_shot.gd` (screenshots), `tools/make_icon.gd`, `tools/android/*`.
 
 ## Coverage by risk (what each defect class is protected by)

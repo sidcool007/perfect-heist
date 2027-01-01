@@ -7,6 +7,7 @@ const PlanValidator = preload("res://src/sim/plan_validator.gd")
 const Executor = preload("res://src/sim/executor.gd")
 const MissionSchema = preload("res://src/sim/mission_schema.gd")
 const Pathfinding = preload("res://src/sim/pathfinding.gd")
+const Simulation = preload("res://src/sim/simulation.gd")
 
 var mission
 var actions: Array = []
@@ -127,6 +128,40 @@ func has_key() -> bool:
 		if a is Dictionary and a.get("type") == "pickup":
 			return true
 	return false
+
+## What the plan built SO FAR would do, using the authoritative engine (so it can never disagree with EXECUTE).
+## status: "empty" | "invalid" | "clear" (unseen so far) | "seen" (spotted but not caught) | "caught" | "done" (complete and successful)
+## Other keys: tick, who, cell (where it breaks), steps, stars, par. Never reveals anything the player could not learn by pressing EXECUTE.
+func projection() -> Dictionary:
+	if actions.is_empty():
+		return {"status": "empty"}
+	var plan = Plan.from_array(actions)
+	if not PlanValidator.hard_errors(mission, plan).is_empty():
+		return {"status": "invalid"}
+	if is_complete():
+		var r := run()
+		if r["valid"]:
+			if r["outcome"] == "success":
+				return {"status": "done", "steps": int(r["ticks"]), "stars": int(r["rating"]["stars"]), "par": int(r["rating"]["par"])}
+			var cs: Dictionary = r["cause"]
+			if cs.get("reason", "") in ["detected", "contact"]:
+				return {"status": "caught", "tick": int(cs["tick"]), "who": str(cs.get("guard", "")), "cell": cs.get("player_pos", Vector2i(-1, -1))}
+			return {"status": "invalid"}
+	var sim = Simulation.new(mission)
+	for prim in plan.compile(mission):
+		sim.step(prim)
+		if sim.done:
+			break
+	var seen: Dictionary = {}
+	for e in sim.events:
+		if e["type"] in ["detected", "contact"]:
+			var at: Variant = e.get("player_pos", sim.cause.get("player_pos", Vector2i(-1, -1)))
+			return {"status": "caught", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": at}
+		if e["type"] == "sighted" and seen.is_empty():
+			seen = {"status": "seen", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": e.get("player_pos", Vector2i(-1, -1))}
+	if not seen.is_empty():
+		return seen
+	return {"status": "clear", "steps": sim.tick}
 
 func run() -> Dictionary:
 	return Executor.run(mission, Plan.from_array(actions))

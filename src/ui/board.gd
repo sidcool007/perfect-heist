@@ -41,6 +41,7 @@ var blend := 1.0                 # 0..1 progress between prev_view and view (1 =
 var alert_cells: Array = []      # cells to ring in red at a detection/contact moment (set by the replay)
 var preview_path: Array = []       # cells a tap would walk (drawn while the finger is down)
 var preview_blocked := false      # true if the tap would be refused
+var danger_cell := Vector2i(-1, -1)   # where the plan so far would get the player caught (planning-phase projection)
 var press_cell := Vector2i(-1, -1)   # cell under a finger that is currently down (instant tap feedback)
 var zoom := 1.0                  # 1.0 = whole map fits; > 1 magnifies for precise taps
 var pan := Vector2.ZERO          # screen-space offset of the magnified map (always clamped)
@@ -331,6 +332,12 @@ func _draw_overlays() -> void:
 			var r := cell_px * 0.3
 			draw_line(rc + Vector2(-r, -r), rc + Vector2(r, r), Color("ff5a5a"), 4.0)
 			draw_line(rc + Vector2(-r, r), rc + Vector2(r, -r), Color("ff5a5a"), 4.0)
+	if danger_cell != Vector2i(-1, -1) and mission.grid.in_bounds(danger_cell):   # a red cross-in-ring: "your route breaks here"
+		var dc := _center(danger_cell)
+		var dr := cell_px * 0.3
+		draw_arc(dc, cell_px * 0.5, 0, TAU, 24, Color("ff4d4d"), 3.0)
+		draw_line(dc + Vector2(-dr, -dr), dc + Vector2(dr, dr), Color("ff4d4d"), 3.0)
+		draw_line(dc + Vector2(-dr, dr), dc + Vector2(dr, -dr), Color("ff4d4d"), 3.0)
 	if press_cell != Vector2i(-1, -1) and mission.grid.in_bounds(press_cell):
 		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.22))
 		draw_rect(_rect(press_cell), Color(1, 1, 1, 0.9), false, 2.0)

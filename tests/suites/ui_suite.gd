@@ -515,6 +515,9 @@ func _presentation() -> void:
 	t.check(main.message.get_global_rect().size.y >= 30.0 and main.message.get_global_rect().size.x >= 120.0, "the toast label keeps a real size (%s); it must not collapse to a 1 px line" % [main.message.get_global_rect().size])
 	var board_top: float = main.board.get_global_rect().position.y   # the board control starts below the top band
 	var hits := 0
+	var title_rect := Rect2(main.title_label.get_global_rect().position, Vector2(main._title_width(), 30.0))
+	if tr.intersects(title_rect):
+		hits += 1   # the mission title must stay readable next to a message
 	for b in [main.brief_btn, main.steps_btn, main.exec_btn, main.edit_btn, main.result_btn, main.back_btn]:
 		if b != null and b.is_visible_in_tree() and tr.intersects(b.get_global_rect()):
 			hits += 1

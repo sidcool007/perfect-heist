@@ -14,6 +14,8 @@
 - **Presentation:** guards turn smoothly (45° at half-blend), green/red end-of-run wash (none under Reduce motion).
 - **Tutorial:** first mission is coached by a pure step function of the plan (5 steps, top band, persists through transient messages, completes on first EXECUTE, toggle in Settings).
 - **Store assets:** `docs/store/` icon, feature graphic, five 1920×1080 screenshots.
+- **Player study (`PLAYER_STUDY.md`):** bots + newcomer walk-through found and fixed: spoiler briefing → opt-in tiered hints; engine jargon/coordinates in the debrief → plain
+  wording (tested on every known failure); "tick" → "step"; **live route projection while planning** (+ red breakpoint marker); cut-off coaching text; fail sting cut by another sound.
 - **Store readiness docs:** `docs/PRIVACY_POLICY.md`, `docs/STORE_LISTING.md` (age-suitability self-assessment for 9+, data-safety answers, listing text), `QUALITY_SCORECARD.md`.
 
 ## 0.8.0 — Pre-playtest hardening (branch `audit/pre-playtest-hardening`)
@@ -34,7 +36,7 @@ Findings and evidence: `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`
   The Vault: key-room panel = 3★ route (51 ticks), obvious lobby panel = valid 2★ route (75). Par: m1 47, m1b 46, m2 50, m4 62, m3 57.
 - **Presentation:** actors glide between ticks (+ Reduce motion setting), red rings on the detection/contact tick, press highlight, toast moved off the map,
   "How to play" sheet, menu shows total stars and what each mission teaches, 80 px buttons (audit floor 72 px). Guards-warning-guards (G-05) deliberately deferred.
-- Defects in my own tests fixed (T-01…T-04). **1135 checks, 0 failed** (was 309 at the start of the audit).
+- Defects in my own tests fixed (T-01…T-04). **1208 checks, 0 failed** (was 309 at the start of the audit).
 
 ## 0.7.0 — Mobile-first UI
 - The desktop side-panel layout was wrong for a phone game. New layout: full-screen board, top bar, bottom scrolling toolbar

@@ -116,7 +116,7 @@ func _audio_independence() -> void:
 		for e in main.result["events"]:
 			if Sfx.sound_for(e["type"]) != "":
 				covered[e["type"]] = true
-				var needle := "tick %d: %s" % [e["tick"], e["type"]]
+				var needle := "step %d: %s" % [e["tick"], str(e["type"]).replace("_", " ")]   # player-facing wording (see PlainText)
 				var found := false
 				for line in shown:
 					if line.begins_with(needle):

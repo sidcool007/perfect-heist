@@ -9,6 +9,7 @@ const SaveManager = preload("res://src/app/save_manager.gd")
 const Sfx = preload("res://src/app/sfx.gd")
 const Music = preload("res://src/app/music.gd")
 const Tutorial = preload("res://src/app/tutorial.gd")
+const PlainText = preload("res://src/ui/plain_text.gd")
 const Board = preload("res://src/ui/board.gd")
 
 const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
@@ -34,7 +35,7 @@ const C_ACCENT := Color("1f6f46")         # primary action (EXECUTE)
 const C_ACCENT_HOVER := Color("175a39")
 const EDGE := 14           # minimum screen-edge margin so nothing sits under a thumb bezel or rounded corner
 
-const HELP_TEXT := "[b]Goal[/b]  Take the target ($) and leave through EXIT without being seen.\n\n[b]Plan, then watch[/b]  Drag the slider to study where guards and cameras will be at each tick. Tap the map to add moves; the bottom bar adds waits, the keycard, camera shut-offs, a noisemaker and intel. Press EXECUTE and watch the plan run. Nothing is random: the same plan always gives the same result.\n\n[b]Map symbols[/b]  IN entry   EXIT exit   $ target   KEY keycard   L locked door (needs the key)   D door (blocks sight)   P camera panel   C camera   ? unknown (spend intel to learn it)\n\n[b]Guards[/b]  A triangle is a guard, pointing the way it faces. The tinted, hatched area is what it can see; walls and doors block sight. Suspicion pips fill while you are seen and a full meter ends the mission. ! means a guard is staring at you; ? means one is going to look at where it last saw you.\n\n[b]Stars[/b]  1 star: finish. 2 stars: never be seen. 3 stars: never be seen and finish within the par time.\n\n[b]Map controls[/b]  Pinch (or scroll wheel) to zoom for precise taps, drag to pan.\n\n[b]When it goes wrong[/b]  The debrief explains the cause, and you can tap a key moment to watch it with the guard and you ringed in red."
+const HELP_TEXT := "[b]Goal[/b]  Take the target ($) and leave through EXIT without being seen.\n\n[b]Plan, then watch[/b]  Drag the slider to study where guards and cameras will be at each step. Tap the map to add moves; the bottom bar adds waits, the keycard, camera shut-offs, a noisemaker and intel. Press EXECUTE and watch the plan run. Nothing is random: the same plan always gives the same result.\n\n[b]Map symbols[/b]  IN entry   EXIT exit   $ target   KEY keycard   L locked door (needs the key)   D door (blocks sight)   P camera panel   C camera   ? unknown (spend intel to learn it)\n\n[b]Guards[/b]  A triangle is a guard, pointing the way it faces. The tinted, hatched area is what it can see; walls and doors block sight. Suspicion pips fill while you are seen and a full meter ends the mission. ! means a guard is staring at you; ? means one is going to look at where it last saw you.\n\n[b]Stars[/b]  1 star: finish. 2 stars: never be seen. 3 stars: never be seen and finish within the par time.\n\n[b]Map controls[/b]  Pinch (or scroll wheel) to zoom for precise taps, drag to pan.\n\n[b]When it goes wrong[/b]  The debrief explains the cause, and you can tap a key moment to watch it with the guard and you ringed in red."
 
 enum Mode { MENU, PLAN, RUN, RESULT }
 
@@ -92,6 +93,11 @@ var sheet: PanelContainer
 var sheet_title: Label
 var pages: Dictionary = {}
 var briefing: RichTextLabel
+var route_chip: Label   # live projection of the plan so far, in the top band
+var hint_btn: Button
+var hint_label: RichTextLabel
+var hint_level := 0     # 0 = no hint shown yet for this mission visit
+var fails_in_row := 0   # consecutive failed runs of the current mission (offers the hint after two)
 var plan_list: ItemList
 var intel_row: Control
 var intel_label: Label
@@ -311,6 +317,17 @@ func _build_game(parent: Control) -> void:
 	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_label.custom_minimum_size = Vector2(60, 0)
 	top_bar.add_child(title_label)
+	route_chip = _label("")
+	route_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	route_chip.size_flags_vertical = Control.SIZE_EXPAND_FILL   # otherwise an autowrapping label collapses to a 1 px line
+	route_chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	route_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	route_chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	route_chip.max_lines_visible = 2
+	route_chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	route_chip.custom_minimum_size = Vector2(60, 0)
+	route_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(route_chip)
 	brief_btn = _btn("Brief", func(): _show_page("briefing", "Briefing"), 120)
 	top_bar.add_child(brief_btn)
 	steps_btn = _btn("Steps", func(): _refresh_steps(); _show_page("steps", "Your plan"), 150)
@@ -344,6 +361,14 @@ func _build_game(parent: Control) -> void:
 	toast.offset_top = 6
 	toast.offset_bottom = TOP_H - 6
 	toast.clip_contents = true
+	var tsb := StyleBoxFlat.new()   # slim padding: the band is 76 px tall and must fit two full lines of coaching text
+	tsb.bg_color = C_PANEL
+	tsb.set_corner_radius_all(10)
+	tsb.content_margin_left = 14
+	tsb.content_margin_right = 14
+	tsb.content_margin_top = 3
+	tsb.content_margin_bottom = 3
+	toast.add_theme_stylebox_override("panel", tsb)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.add_child(toast)
 	message = Label.new()
@@ -351,7 +376,7 @@ func _build_game(parent: Control) -> void:
 	message.add_theme_font_size_override("font_size", 19)   # two lines + panel padding fit the 88 px band
 	message.max_lines_visible = 2   # the band is two lines tall: longer text ends in an ellipsis rather than growing over the map
 	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	message.custom_minimum_size = Vector2(120, 44)   # a real height, otherwise an autowrapping label collapses to 1 px inside the clipped band
+	message.custom_minimum_size = Vector2(120, 40)   # a real height, otherwise an autowrapping label collapses to 1 px inside the clipped band
 	message.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -368,7 +393,7 @@ func _build_game(parent: Control) -> void:
 	plan_bar = pb
 	var scrub := HBoxContainer.new()
 	pb.add_child(scrub)
-	scrub.add_child(_label("Study patrols  tick"))
+	scrub.add_child(_label("Study patrols  step"))
 	tick_slider = HSlider.new()
 	tick_slider.min_value = 0
 	tick_slider.max_value = PREVIEW_MAX
@@ -451,6 +476,16 @@ func _build_sheets(parent: Control) -> void:
 	briefing.scroll_active = false
 	briefing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pg["content"].add_child(briefing)
+	hint_btn = _btn("Show hint (spoils part of the puzzle)", func(): _reveal_hint(), 0)
+	hint_btn.custom_minimum_size = Vector2(0, BTN_H)
+	pg["content"].add_child(hint_btn)
+	hint_label = RichTextLabel.new()
+	hint_label.bbcode_enabled = true
+	hint_label.fit_content = true
+	hint_label.scroll_active = false
+	hint_label.visible = false
+	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg["content"].add_child(hint_label)
 	pg["foot"].add_child(_btn("Start planning", _close_sheet))
 
 	# steps: the list scrolls by itself, actions pinned
@@ -543,7 +578,7 @@ func _build_sheets(parent: Control) -> void:
 	tutorial_check.toggled.connect(func(_x): _store_settings(); _update_tutorial())
 	p5.add_child(tutorial_check)
 	motion_check = CheckBox.new()
-	motion_check.text = "Reduce motion (no gliding between ticks)"
+	motion_check.text = "Reduce motion (no gliding between steps)"
 	motion_check.custom_minimum_size = Vector2(0, BTN_H)
 	motion_check.toggled.connect(func(_x): _store_settings())
 	p5.add_child(motion_check)
@@ -716,7 +751,7 @@ func show_menu(load_state := "") -> void:
 		if unlocked:
 			t += "\n%s" % star_text(save_mgr.stars(id))
 			if best > 0:
-				t += "    best %d ticks" % best
+				t += "    best %d steps" % best
 			if has_draft:
 				t += "    (plan in progress)"
 			t += "\n" + str(m.data.get("learning_outcome", ""))
@@ -774,6 +809,37 @@ func _update_tutorial() -> void:
 	toast.visible = true
 	toast_timer.stop()
 
+## "Safe so far / seen / caught" for the plan as built. Text + symbol + colour, never colour alone.
+func _update_route_chip() -> void:
+	board.danger_cell = Vector2i(-1, -1)
+	if planner == null or mission == null or mode != Mode.PLAN:
+		route_chip.text = ""
+		board.queue_redraw()
+		return
+	var p: Dictionary = planner.projection()
+	var col := Color("b8c4d6")
+	var txt := ""
+	match p["status"]:
+		"clear":
+			txt = "OK  Unseen so far"
+			col = Color("7CFC9A")
+		"seen":
+			txt = "!  Spotted at step %d by %s (not caught yet)" % [p["tick"], p["who"]]
+			col = Color("ffd34d")
+		"caught":
+			txt = "X  Caught at step %d by %s" % [p["tick"], p["who"]]
+			col = Color("ff8a8a")
+			board.danger_cell = p["cell"]
+		"done":
+			txt = "OK  Complete: %d steps, %s (par %d)" % [p["steps"], _stars_text(p["stars"]), p["par"]]
+			col = Color("7CFC9A")
+	route_chip.text = PlainText.plain(txt)
+	route_chip.add_theme_color_override("font_color", col)
+	board.queue_redraw()
+
+static func _stars_text(n: int) -> String:
+	return "%d of 3 stars" % n
+
 func _music_ready(stream: AudioStreamWAV) -> void:
 	if music_thread != null:
 		music_thread.wait_to_finish()
@@ -812,8 +878,15 @@ func _set_mode_ui() -> void:
 	board_holder.add_theme_constant_override("margin_top", TOP_H + 4)
 	board_holder.add_theme_constant_override("margin_bottom", BOTTOM_PLAN if plan else BOTTOM_OTHER)
 	_place_toast()
+	if route_chip != null and mode != Mode.PLAN:
+		route_chip.text = ""
+		board.danger_cell = Vector2i(-1, -1)
 	board_holder.add_theme_constant_override("margin_left", 8)
 	board_holder.add_theme_constant_override("margin_right", 8)
+
+func _title_width() -> float:
+	var f := title_label.get_theme_default_font()
+	return f.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_label.get_theme_default_font_size()).x if f != null else 200.0
 
 ## The toast occupies the top-bar band between the back button/title and the right-hand buttons that are visible in this mode.
 func _place_toast() -> void:
@@ -821,7 +894,9 @@ func _place_toast() -> void:
 	for b in [brief_btn, steps_btn, exec_btn, edit_btn, result_btn]:
 		if b != null and b.visible:
 			reserve += b.custom_minimum_size.x + 10.0
-	toast.offset_left = 200.0   # clear of the back button and the mission title
+	var left := float(EDGE) + 84.0 + 10.0 + _title_width() + 14.0   # after the back button AND the whole mission title...
+	left = minf(left, maxf(game.size.x - reserve - 220.0, float(EDGE) + 94.0))   # ...but never so far right that the message has no room
+	toast.offset_left = left
 	toast.offset_right = -reserve
 
 func load_mission(id: String) -> void:
@@ -844,8 +919,14 @@ func load_mission(id: String) -> void:
 	board.threshold = mission.suspicion_threshold
 	title_label.text = "%d. %s" % [MISSIONS.find(id) + 1, mission.data["name"]]
 	var par := int(mission.data.get("par_ticks", 0))
-	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[color=#b8c4d6]%s[/color]\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d ticks or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE. Pinch (or scroll wheel) to zoom the map for precise taps; drag to pan.[/i]" % [
-		mission.data["name"], mission.data["briefing"], mission.data.get("learning_outcome", ""), mission.data.get("hint", ""), par]
+	briefing.text = "[font_size=30][b]%s[/b][/font_size]\n%s\n\n[b]You will learn:[/b] %s\n\n[b]1 star[/b] extract with the target\n[b]2 stars[/b] never be seen\n[b]3 stars[/b] unseen in %d steps or fewer\n\n[i]Drag the slider to watch patrols, tap the map to route, use the toolbar for actions, then EXECUTE. Pinch (or scroll wheel) to zoom the map for precise taps; drag to pan.[/i]" % [
+		mission.data["name"], mission.data["briefing"], mission.data.get("learning_outcome", ""), par]
+	hint_label.visible = false
+	hint_label.text = ""
+	hint_level = 0
+	hint_btn.text = "Show hint (spoils part of the puzzle)"
+	hint_btn.visible = str(mission.data.get("hint", "")) != ""
+	fails_in_row = 0
 	_rebuild_toolbar()
 	tutorial_scrubbed = false
 	_edit_plan()
@@ -853,6 +934,24 @@ func load_mission(id: String) -> void:
 		_say("Restored your unfinished plan.")
 	else:
 		_show_page("briefing", "Briefing")
+
+## Hints are opt-in: the briefing no longer gives the solution away before the player has tried.
+func _reveal_hint() -> void:
+	if mission == null:
+		return
+	var tiers := hint_tiers(str(mission.data.get("hint", "")))
+	hint_level = mini(hint_level + 1, tiers.size())
+	hint_label.text = "[color=#b8c4d6][b]Hint %d/%d:[/b] %s[/color]" % [hint_level, tiers.size(), tiers[hint_level - 1]]
+	hint_label.visible = true
+	hint_btn.text = "Show more of the hint"
+	hint_btn.visible = hint_level < tiers.size()
+
+## Hints are tiered: the first sentence is a nudge; the full text comes only on a second request (partial help before the solution).
+static func hint_tiers(full: String) -> Array:
+	var cut := full.find(". ")
+	if cut < 0 or cut + 2 >= full.length():
+		return [full]
+	return [full.substr(0, cut + 1), full]
 
 func _rebuild_toolbar() -> void:
 	for c in toolbar.get_children():
@@ -961,6 +1060,7 @@ func _refresh_plan() -> void:
 	board.show_player = true
 	_refresh_preview()
 	_update_tutorial()
+	_update_route_chip()
 	var hint: String = planner.completion_hint()
 	if message.text == "" and hint != "":
 		_say("To finish: " + hint)
@@ -992,6 +1092,7 @@ func _execute() -> void:
 		return
 	mode = Mode.RUN
 	_update_tutorial()
+	_update_route_chip()
 	_set_mode_ui()
 	run_tick = 0.0
 	next_event = 0
@@ -1041,7 +1142,7 @@ func seek(t: float, audible: bool, smooth := false) -> void:
 	var last := float(result["trace"].size() - 1)
 	run_tick = clampf(t, 0.0, last)
 	var i := int(run_tick)
-	run_label.text = "tick %d / %d" % [i, int(last)]
+	run_label.text = "step %d / %d" % [i, int(last)]
 	# Actors glide between ticks during continuous playback; jumps, steps and reduce-motion snap.
 	var glide: bool = smooth and not bool(save_mgr.data["settings"].get("reduce_motion", false)) and i > 0
 	board.prev_view = result["trace"][i - 1] if glide else {}
@@ -1080,7 +1181,7 @@ func _jump_to_event(idx: int) -> void:
 	paused = true
 	seek(float(tick + 1), false)
 	_close_sheet()   # show the board at that moment; the Result button brings the debrief back
-	_say("tick %d: %s" % [tick, event_list.get_item_text(idx)])
+	_say("step %d: %s" % [tick, event_list.get_item_text(idx)])
 
 ## A short colour wash on the board when a run ends. Purely cosmetic; reduce-motion users get none.
 func _flash(col: Color) -> void:
@@ -1100,34 +1201,38 @@ func _finish() -> void:
 	var rating: Dictionary = result["rating"]
 	_say("MISSION SUCCESS" if ok else "MISSION FAILED")
 	_flash(Color("3ddc84") if ok else Color("ff4d4d"))
-	if not ok:
-		play("fail")
-	var t := "[font_size=32][b]%s[/b][/font_size] in %d ticks\n" % ["Success" if ok else "Failure", result["ticks"]]
+	var t := "[font_size=32][b]%s[/b][/font_size] in %d steps\n" % ["Success" if ok else "Failure", result["ticks"]]
 	if ok:
 		t += "[font_size=36]%s[/font_size]\n" % star_text(rating["stars"])
-		t += "%s Extracted with the target\n%s Never seen\n%s Unseen within par (%d ticks)\n" % [
+		t += "%s Extracted with the target\n%s Never seen\n%s Unseen within par (%d steps)\n" % [
 			"[OK]", "[OK]" if rating["unseen"] else "[--]", "[OK]" if rating["unseen"] and rating["within_par"] else "[--]", rating["par"]]
 		save_mgr.record(mission.id, rating["stars"], result["ticks"])
 		save_mgr.clear_draft(mission.id)
 		_save_now()   # a result the player just earned is saved immediately, never debounced
 	for s in d["succeeded"]:
-		t += "[color=#7CFC9A]+ %s[/color]\n" % s
+		t += "[color=#7CFC9A]+ %s[/color]\n" % PlainText.plain(s)
 	for f in d["failed"]:
-		t += "[color=#ff8a8a]- %s[/color]\n" % f
+		t += "[color=#ff8a8a]- %s[/color]\n" % PlainText.plain(f)
 	if d["first_mistake"] != "":
-		t += "[b]First critical mistake:[/b] %s\n" % d["first_mistake"]
+		t += "[b]Where it went wrong:[/b] %s\n" % PlainText.plain(d["first_mistake"])
 	if not d["timeline"].is_empty():
-		t += "[b]Detection timeline:[/b]\n  " + "\n  ".join(d["timeline"]) + "\n"
+		t += "[b]What happened:[/b]\n  " + "\n  ".join(d["timeline"].map(func(x): return PlainText.plain(str(x)))) + "\n"
 	if d["suggestion"] != "":
-		t += "[i]%s[/i]" % d["suggestion"]
+		t += "[i]%s[/i]\n" % PlainText.plain(d["suggestion"])
+	if ok:
+		fails_in_row = 0
+	else:
+		fails_in_row += 1
+		if fails_in_row >= 2 and str(mission.data.get("hint", "")) != "":
+			t += "[color=#b8c4d6]Stuck? Open Brief (top bar) and tap \"Show hint\".[/color]"
 	detail.text = t
 	event_list.clear()
 	for e in result["events"]:
 		if Sfx.sound_for(e["type"]) != "":
-			event_list.add_item("tick %d: %s %s" % [e["tick"], e["type"], e.get("guard", e.get("camera", ""))])
+			event_list.add_item(PlainText.plain("tick %d: %s %s" % [e["tick"], str(e["type"]).replace("_", " "), e.get("guard", e.get("camera", ""))]))
 			event_list.set_item_metadata(event_list.item_count - 1, int(e["tick"]))
 	next_btn.visible = ok and MISSIONS.find(mission.id) < MISSIONS.size() - 1
-	play("success" if ok else "detected")
+	play("success" if ok else "fail")   # one closing sound: the detection sting already played during the run
 	_show_page("result", "Debrief")
 
 func _next_mission() -> void:

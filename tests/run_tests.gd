@@ -55,6 +55,7 @@ func _run() -> void:
 	await preload("res://tests/suites/accessibility_suite.gd").new().run(self)
 	await preload("res://tests/suites/audio_suite.gd").new().run(self)
 	await preload("res://tests/suites/tutorial_suite.gd").new().run(self)
+	await preload("res://tests/suites/player_experience_suite.gd").new().run(self)
 	preload("res://tests/suites/guard_suite.gd").new().run(self)
 	await preload("res://tests/suites/board_suite.gd").new().run(self)
 	test_cameras_doors_keys()
@@ -351,7 +352,7 @@ func test_app_layer() -> void:
 	for a in main.mission.data["known_failures"][0]["actions"]:
 		main.planner.try_append(a)
 	main._execute(); main._advance_to(100000.0)
-	check(main.message.text == "MISSION FAILED" and main.detail.text.contains("First critical mistake"), "UI shows failure debrief")
+	check(main.message.text == "MISSION FAILED" and main.detail.text.contains("Where it went wrong"), "UI shows failure debrief")
 	# Intel flow in the real UI.
 	main.load_mission("m3_vault")
 	check(main.intel_row.visible and main.planner.intel_left == 2, "UI shows intel row with budget")

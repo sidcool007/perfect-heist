@@ -23,7 +23,7 @@ static func step(mission_id: String, actions: Array, scrubbed: bool, enabled: bo
 	if not has_acquire:
 		return _s(2, "Route to the $ target, then press Take target in the toolbar.")
 	if not has_exit:
-		return _s(3, "Now route to EXIT and press Exit. Stay out of the guard's cone at every tick!")
+		return _s(3, "Now route to EXIT and press Exit. Stay out of the guard's cone at every step!")
 	return _s(4, "Plan complete. Press EXECUTE and watch it run. Unseen = more stars.")
 
 static func _s(i: int, text: String) -> Dictionary:
