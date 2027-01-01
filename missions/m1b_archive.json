@@ -404,5 +404,20 @@
  },
  "unseen_fastest": 39,
  "chapter": 1,
- "skill": "Fetch a keycard to open a locked door"
+ "skill": "Fetch a keycard to open a locked door",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 13 actions or fewer.",
+   "type": "max_actions",
+   "param": 13
+  },
+  {
+   "id": "no_waiting",
+   "name": "Never Idle",
+   "description": "Finish without using WAIT.",
+   "type": "no_waiting"
+  }
+ ]
 }

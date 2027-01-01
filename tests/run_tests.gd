@@ -210,7 +210,7 @@ func test_determinism_and_replay() -> void:
 	check(s.state_key() == c.state_key() and str(s.trace) == str(c.trace), "clone evolves identically")
 
 func test_missions() -> void:
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		print("mission ", id)
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var g = m.grid
@@ -468,7 +468,7 @@ func test_noisemaker() -> void:
 
 func test_stars() -> void:
 	print("star model")
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var un = Solver.solve(m, [], 400000, true)
 		check(un["solved"], id + ": an unseen solution exists (2 stars achievable)")
@@ -482,7 +482,7 @@ func test_stars() -> void:
 			check(rr["rating"]["stars"] == 1 + (1 if rr["rating"]["unseen"] else 0) + (1 if rr["rating"]["unseen"] and rr["ticks"] <= m.data["par_ticks"] else 0), "%s: star arithmetic consistent for '%s'" % [id, ref["name"]])
 	# Speed can never buy stars: across ALL missions, every reference route that was seen earns exactly 1 star however fast it is.
 	var seen_refs := 0
-	for mid in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for mid in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var mm = Mission.load_file("res://missions/%s.json" % mid)
 		for ref in mm.data["reference_solutions"]:
 			var rr := Executor.run(mm, Plan.from_array(ref["actions"]))
@@ -496,7 +496,7 @@ func test_stars() -> void:
 
 func test_intel() -> void:
 	print("intelligence")
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var intel: Dictionary = m.data.get("intel", {})
 		var ids := []

@@ -53,7 +53,7 @@ func run(runner) -> void:
 	# --- route drawing follows real walkable paths on every mission
 	var bad := 0
 	var checked := 0
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		var pl = Planner.new(m)
 		for a in m.data["reference_solutions"][0]["actions"]:
@@ -71,7 +71,7 @@ func run(runner) -> void:
 		if not ok:
 			bad += 1
 		t.check(ok and rt["nodes"].size() > 0, "%s: the drawn route is a continuous walk through floor cells (%d cells, %d waypoints)" % [id, cells.size(), rt["nodes"].size()])
-	t.check(checked == 7 and bad == 0, "route check covered all missions")
+	t.check(checked == 12 and bad == 0, "route check covered all missions")
 	# --- screens
 	var main = load("res://src/ui/main.tscn").instantiate()
 	main.save_path = "user://design_%d.json" % OS.get_process_id()

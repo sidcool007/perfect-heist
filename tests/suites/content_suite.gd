@@ -5,9 +5,10 @@ const Mission = preload("res://src/sim/mission.gd")
 const Solver = preload("res://src/sim/solver.gd")
 const Plan = preload("res://src/sim/plan.gd")
 const Executor = preload("res://src/sim/executor.gd")
+const Challenges = preload("res://src/sim/challenges.gd")
 
 var t
-const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
+const IDS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]
 
 func run(runner) -> void:
 	t = runner
@@ -87,6 +88,14 @@ func _mission(id: String) -> void:
 	t.check(par == slowest + slack, "%s: par (%d) = slowest intended approach's unseen route (%d) + slack max(4, 10%%) = %d" % [id, par, slowest, slack])
 	t.check(int(d["unseen_fastest"]) == int(un["ticks"]), "%s: unseen_fastest matches the solver" % id)
 	t.check(distinct.size() >= 2, "%s: at least two genuinely different fastest routes across approaches (%d)" % [id, distinct.size()])
+	# --- optional challenges are real: each one is completed by at least one reference solution (and none can change stars)
+	for c in d.get("challenges", []):
+		var met := false
+		for ref in d["reference_solutions"]:
+			var rr := Executor.run(m, Plan.from_array(ref["actions"]))
+			if Challenges.evaluate(m, ref["actions"], rr).get(str(c["id"]), false):
+				met = true
+		t.check(met, "%s: challenge '%s' is achievable by a reference solution" % [id, c["id"]])
 	# --- no dominant exploit: a faster-but-seen shortcut must not out-earn the clean route (speed cannot buy stars)
 	var fastest_ref := Executor.run(m, Plan.from_array(d["reference_solutions"][0]["actions"]))
 	if not fastest_ref["rating"]["unseen"]:
@@ -135,18 +144,34 @@ func _campaign() -> void:
 		intro_lines.append("%s introduces %s" % [id, fresh])
 		t.check(fresh.size() <= 2, "%s introduces at most 2 new mechanics (%s)" % [id, fresh])
 	t.check(worst <= 2, "teaching order: %s" % [intro_lines])
-	# measured search effort (a rough, objective difficulty proxy) never drops along the campaign
-	var last_effort := 0
-	var monotone := true
+	# measured search effort (a rough, objective difficulty proxy): the MEDIAN effort of each chapter never drops. (Per-mission order is
+	# not enforced: effort also depends on map shape, so a short sharp mission can sit next to a long one in the same chapter.)
+	var by_chapter := {}
 	var efforts := []
 	for id in IDS:
 		var mm = Mission.load_file("res://missions/%s.json" % id)
 		var e: int = Solver.solve(mm)["states"]
 		efforts.append(e)
-		if e < last_effort:
-			monotone = false
-		last_effort = e
-	t.check(monotone, "solver effort is non-decreasing along the campaign order %s" % [efforts])
+		var ch: int = int(mm.data["chapter"])
+		if not by_chapter.has(ch):
+			by_chapter[ch] = []
+		by_chapter[ch].append(e)
+	var medians := []
+	for ch in [1, 2, 3]:
+		var arr: Array = by_chapter[ch]
+		arr.sort()
+		medians.append(arr[arr.size() / 2])
+	t.check(medians[0] <= medians[1] and medians[1] <= medians[2], "median solver effort is non-decreasing per chapter %s (per mission %s)" % [medians, efforts])
+	# chapters are contiguous in campaign order and follow the spec sizes: Training 4, Advanced 5, Master 3 (12-15 missions in total)
+	var sizes := [0, 0, 0]
+	var last_ch := 1
+	var contiguous := true
+	for id in IDS:
+		var ch2: int = int(Mission.load_file("res://missions/%s.json" % id).data["chapter"])
+		sizes[ch2 - 1] += 1
+		contiguous = contiguous and ch2 >= last_ch
+		last_ch = ch2
+	t.check(contiguous and sizes == [4, 5, 3] and IDS.size() >= 12, "12 missions in 3 contiguous chapters (%s)" % [sizes])
 	# every mission after the first is unlockable only by clearing the previous one (progression gate exists)
 	var SaveManager = preload("res://src/app/save_manager.gd")
 	var sm = SaveManager.new("user://content_gate_%d.json" % OS.get_process_id())

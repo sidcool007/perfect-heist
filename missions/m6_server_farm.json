@@ -946,5 +946,14 @@
  },
  "unseen_fastest": 67,
  "chapter": 3,
- "skill": "Juggle two cameras and two guards"
+ "skill": "Juggle two cameras and two guards",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 21 actions or fewer.",
+   "type": "max_actions",
+   "param": 21
+  }
+ ]
 }

@@ -905,5 +905,20 @@
  },
  "unseen_fastest": 44,
  "chapter": 1,
- "skill": "Disable a camera at its panel, or time its sweep"
+ "skill": "Disable a camera at its panel, or time its sweep",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 16 actions or fewer.",
+   "type": "max_actions",
+   "param": 16
+  },
+  {
+   "id": "no_camera_disabled",
+   "name": "Hands Off the Panel",
+   "description": "Finish without disabling any camera.",
+   "type": "no_camera_disabled"
+  }
+ ]
 }

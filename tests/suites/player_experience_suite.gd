@@ -23,7 +23,7 @@ func run(runner) -> void:
 	t.check(PlainText.plain("Wait 3 ticks") == "Wait 3 steps" and PlainText.plain("camera c1") == "camera 1", "ticks become steps; 'camera c1' does not double the noun")
 	# every real failure in the campaign, rendered through the same path the UI uses, must be free of jargon
 	var checked := 0
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var m = Mission.load_file("res://missions/%s.json" % id)
 		for kf in m.data["known_failures"]:
 			var r := Executor.run(m, Plan.from_array(kf["actions"]))
@@ -39,7 +39,7 @@ func run(runner) -> void:
 	var pm = Mission.load_file("res://missions/m2_back_office.json")
 	var pp = Planner.new(pm)
 	t.check(pp.projection()["status"] == "empty", "an empty plan projects 'empty'")
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		var mm = Mission.load_file("res://missions/%s.json" % id)
 		# a reference 3-star plan projects 'done' with exactly the stars EXECUTE awards
 		var ref: Dictionary = mm.data["reference_solutions"][0]

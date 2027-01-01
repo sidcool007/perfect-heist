@@ -20,7 +20,7 @@ const Challenges = preload("res://src/sim/challenges.gd")
 const EventMarks = preload("res://src/ui/event_marks.gd")
 
 const VERSION_NAME := "0.11.0"
-const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]
+const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]
 const CHAPTERS := [
 	{"n": 1, "name": "Training", "theme": "Movement, timing, patrols, keycards."},
 	{"n": 2, "name": "Advanced", "theme": "Cameras, distractions and several guards."},

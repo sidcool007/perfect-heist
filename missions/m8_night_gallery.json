@@ -1,0 +1,549 @@
+{
+ "alt_bans": [
+  {
+   "cells": [
+    [
+     7,
+     2
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no upper door"
+  },
+  {
+   "cells": [
+    [
+     17,
+     2
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no upper right door"
+  }
+ ],
+ "briefing": "Three guards keep three different rhythms through a long gallery. The keycard is in the middle hall and the canvas is behind the locked door.",
+ "cameras": [],
+ "chapter": 2,
+ "difficulty": 3,
+ "guards": [
+  {
+   "id": "g1",
+   "patrol": [
+    [
+     5,
+     5
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     5,
+     1
+    ]
+   ],
+   "vision_range": 5
+  },
+  {
+   "id": "g2",
+   "patrol": [
+    [
+     9,
+     1
+    ],
+    [
+     15,
+     1
+    ]
+   ],
+   "vision_range": 6
+  },
+  {
+   "id": "g3",
+   "patrol": [
+    [
+     20,
+     1
+    ],
+    [
+     26,
+     1
+    ],
+    [
+     26,
+     4
+    ],
+    [
+     20,
+     4
+    ]
+   ],
+   "vision_range": 5
+  }
+ ],
+ "hint": "Study each guard's loop with the timeline. Their gaps line up only briefly, so plan the waits as carefully as the moves.",
+ "id": "m8_night_gallery",
+ "intel": {
+  "items": [
+   {
+    "cost": 1,
+    "id": "i_g1",
+    "label": "Lobby guard patrol",
+    "target": "g1"
+   },
+   {
+    "cost": 1,
+    "id": "i_g2",
+    "label": "Middle hall guard patrol",
+    "target": "g2"
+   },
+   {
+    "cost": 1,
+    "id": "i_g3",
+    "label": "Canvas guard patrol",
+    "target": "g3"
+   }
+  ],
+  "points": 2
+ },
+ "known_failures": [
+  {
+   "actions": [
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      25,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "expect_reason": "detected",
+   "name": "walk straight to the target"
+  }
+ ],
+ "learning_outcome": "Several patrols at once: read each rhythm on the timeline and find the moment their gaps overlap.",
+ "map": [
+  "##############################",
+  "#S.....#.........#...........#",
+  "#......D.........D...........#",
+  "#......#....K....L.......T...#",
+  "#......#.........#...........#",
+  "#X.....D.........D...........#",
+  "##############################"
+ ],
+ "name": "Night Gallery",
+ "par_ticks": 86,
+ "reference_solutions": [
+  {
+   "actions": [
+    {
+     "cell": [
+      1,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      2,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      2,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      4,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      4,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      24,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      24,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      25,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      25,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      18,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest approach",
+   "stars": 1,
+   "ticks": 63
+  },
+  {
+   "actions": [
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      1,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      4,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 2,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      16,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      18,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      18,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      25,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      19,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      19,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      11,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest unseen approach (3-star route)",
+   "stars": 3,
+   "ticks": 78
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      6,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      25,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      25,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      25,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      7,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no upper door",
+   "stars": 1,
+   "ticks": 64
+  }
+ ],
+ "rules": {
+  "acquire_ticks": 2,
+  "close_range": 2,
+  "max_ticks": 150,
+  "suspicion_threshold": 3
+ },
+ "skill": "Three guards, three rhythms",
+ "unseen_fastest": 78,
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 14 actions or fewer.",
+   "type": "max_actions",
+   "param": 14
+  }
+ ]
+}

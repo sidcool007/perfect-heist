@@ -1,0 +1,675 @@
+{
+ "alt_bans": [
+  {
+   "cells": [
+    [
+     7,
+     3
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no upper door"
+  },
+  {
+   "cells": [
+    [
+     7,
+     5
+    ]
+   ],
+   "intended": true,
+   "max_stars": 3,
+   "name": "no lower door"
+  }
+ ],
+ "briefing": "Two cameras watch the control room and a guard sweeps the corridor. Each camera has its own panel; the keycard lies between them.",
+ "cameras": [
+  {
+   "facings": [
+    [
+     0,
+     1
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "hold": 3,
+   "id": "c1",
+   "panels": [
+    [
+     3,
+     5
+    ],
+    [
+     8,
+     1
+    ]
+   ],
+   "pos": [
+    9,
+    0
+   ],
+   "range": 5
+  },
+  {
+   "facings": [
+    [
+     0,
+     -1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "hold": 4,
+   "id": "c2",
+   "panels": [
+    [
+     10,
+     4
+    ],
+    [
+     15,
+     1
+    ]
+   ],
+   "pos": [
+    12,
+    6
+   ],
+   "range": 5
+  }
+ ],
+ "chapter": 2,
+ "difficulty": 3,
+ "guards": [
+  {
+   "id": "g1",
+   "patrol": [
+    [
+     5,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     5,
+     1
+    ]
+   ],
+   "vision_range": 6
+  }
+ ],
+ "hint": "You cannot disable both cameras cheaply: time one, disable the other, and let the guard's loop decide which.",
+ "id": "m9_control_room",
+ "intel": {
+  "items": [
+   {
+    "cost": 1,
+    "id": "i_c1",
+    "label": "Camera 1 sweep",
+    "target": "c1"
+   },
+   {
+    "cost": 1,
+    "id": "i_c2",
+    "label": "Camera 2 sweep",
+    "target": "c2"
+   }
+  ],
+  "points": 1
+ },
+ "known_failures": [
+  {
+   "actions": [
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      20,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "expect_reason": "detected",
+   "name": "walk straight to the target"
+  }
+ ],
+ "learning_outcome": "Two cameras at once: choose the one worth a panel trip and time your crossing of the other.",
+ "map": [
+  "########################",
+  "#S.....#.........#.....#",
+  "#......#.........#.....#",
+  "#......D....K....L..T..#",
+  "#......#.........#.....#",
+  "#X.....D.........D.....#",
+  "########################"
+ ],
+ "name": "Control Room",
+ "par_ticks": 63,
+ "reference_solutions": [
+  {
+   "actions": [
+    {
+     "cell": [
+      1,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      5,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      8,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      10,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c2",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      20,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      6,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest approach",
+   "stars": 1,
+   "ticks": 53
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      3,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      3,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      4,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      8,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      10,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c2",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      20,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      20,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "fastest unseen approach (3-star route)",
+   "stars": 3,
+   "ticks": 57
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      3,
+      1
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      3,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      8,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      8,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      10,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c2",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      20,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      20,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no upper door",
+   "stars": 1,
+   "ticks": 53
+  },
+  {
+   "actions": [
+    {
+     "cell": [
+      1,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      2
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      3,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c1",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      3,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "ticks": 1,
+     "type": "wait"
+    },
+    {
+     "cell": [
+      9,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      9,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      10,
+      4
+     ],
+     "type": "move_to"
+    },
+    {
+     "camera": "c2",
+     "type": "disable"
+    },
+    {
+     "cell": [
+      10,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      12,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "pickup"
+    },
+    {
+     "cell": [
+      20,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "acquire"
+    },
+    {
+     "cell": [
+      6,
+      3
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      6,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "cell": [
+      1,
+      5
+     ],
+     "type": "move_to"
+    },
+    {
+     "type": "exit"
+    }
+   ],
+   "name": "without: no lower door",
+   "stars": 1,
+   "ticks": 55
+  }
+ ],
+ "rules": {
+  "acquire_ticks": 2,
+  "close_range": 2,
+  "max_ticks": 150,
+  "suspicion_threshold": 3
+ },
+ "skill": "Two cameras, one guard, and whose panel to use",
+ "unseen_fastest": 57,
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 17 actions or fewer.",
+   "type": "max_actions",
+   "param": 17
+  }
+ ]
+}

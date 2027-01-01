@@ -816,5 +816,20 @@
  },
  "unseen_fastest": 51,
  "chapter": 2,
- "skill": "Combine a camera, two guards and a keycard"
+ "skill": "Combine a camera, two guards and a keycard",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 22 actions or fewer.",
+   "type": "max_actions",
+   "param": 22
+  },
+  {
+   "id": "no_camera_disabled",
+   "name": "Hands Off the Panel",
+   "description": "Finish without disabling any camera.",
+   "type": "no_camera_disabled"
+  }
+ ]
 }

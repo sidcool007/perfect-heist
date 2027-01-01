@@ -387,5 +387,20 @@
  },
  "unseen_fastest": 42,
  "chapter": 1,
- "skill": "Use a noisemaker to pull a guard off his route"
+ "skill": "Use a noisemaker to pull a guard off his route",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 13 actions or fewer.",
+   "type": "max_actions",
+   "param": 13
+  },
+  {
+   "id": "no_noisemaker",
+   "name": "No Distractions",
+   "description": "Finish without throwing the noisemaker.",
+   "type": "no_noisemaker"
+  }
+ ]
 }

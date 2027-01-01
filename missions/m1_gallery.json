@@ -330,5 +330,14 @@
  },
  "unseen_fastest": 36,
  "chapter": 1,
- "skill": "Read a guard's patrol and time your moves"
+ "skill": "Read a guard's patrol and time your moves",
+ "challenges": [
+  {
+   "id": "minimal",
+   "name": "Minimalist",
+   "description": "Finish with 16 actions or fewer.",
+   "type": "max_actions",
+   "param": 16
+  }
+ ]
 }

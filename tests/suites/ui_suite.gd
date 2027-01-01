@@ -290,7 +290,7 @@ func _briefing_shows_learning_outcome() -> void:
 	main.save_path = "user://brief_%d.json" % OS.get_process_id()
 	t.root.add_child(main)
 	await _settle()
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		main.load_mission(id)
 		var texts := []
 		for n in main.brief_info.find_children("*", "Label", true, false):
@@ -305,7 +305,7 @@ func _briefing_shows_learning_outcome() -> void:
 func _preview_equivalence() -> void:
 	Preview.clear_cache()
 	var missions := []
-	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
+	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]:
 		missions.append(Mission.load_file("res://missions/%s.json" % id))
 	for sd in range(1, 21):
 		var d := Gen.make(sd)
