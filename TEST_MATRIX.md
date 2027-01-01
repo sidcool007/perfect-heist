@@ -5,7 +5,7 @@
 **Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
 **One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience|design>`.
 `run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
-error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1671 checks, 0 failed, exit 0** (0.11.0 portrait build; suites: save 102, solver 34, schema 198, ui 70, board 34, content 356, accessibility 16, guard 21, audio 36, tutorial 17, player_experience 112, design 47, core 628).
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run (Phase 2 branch): **1701 checks, 0 failed, 2 inconclusive, exit 0** (1671 baseline + simkey 21 + tickorder 9; suites: save 102, solver 34, schema 198, ui 70, board 34, content 356, accessibility 16, guard 21, audio 36, tutorial 17, player_experience 112, design 47, core 628).
 
 ## Suites
 
@@ -25,6 +25,8 @@ error inside a test coroutine would otherwise hide behind a green summary). Late
 | `tests/suites/tutorial_suite.gd` | **D** | 17 | <1 s | pure step function + integration (persists through toasts, completes on EXECUTE, replay via Settings, other missions un-coached) | — |
 | `tests/suites/guard_suite.gd` | **G** | 21 | <1 s | repeated detection, multiple guards, overlapping distractions, noise vs lost sight, patrol recovery, unreachable targets, shared tiles; **random-play invariant fuzz** (1,418 ticks, 250 detour ticks, 0 violations) and determinism | two identical random runs must produce identical traces |
 
+| `tests/suites/simkey_suite.gd` | **P2** | 21 | ~25 s | every variable of Simulation/Guard/Camera classified; paired-state key tests; **16,000+ same-key pairs from different histories have identical futures** | negative controls: dropping `camera.suspicion` / `acquire_progress` from the key is detected |
+| `tests/suites/tickorder_suite.gd` | **P2** | 9 | ~20 s | detection beats exit; player moves before guards; guard index order; DISABLE before perception; identical event logs; no randomness/clock/dict-order in `src/sim`; replay prefix property for every reference of every mission | source scan + repeat-run equality |
 ## Tools (evidence generators, not part of the regression run)
 `tools/player_bots.gd` (simulated players), `tools/try_mission.gd`, `tools/diff_solver.gd -- <first> <count>` (large differential run; last: seeds 100–249 → 145 compared, **0 mismatches**), `tools/analyze.gd <mission>
 [--write-par] [--write-refs]`, `tools/mission_report.gd`, `tools/mobile_shot.gd` (screenshots), `tools/make_icon.gd`, `tools/android/*`.

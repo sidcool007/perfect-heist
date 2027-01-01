@@ -57,6 +57,7 @@ func _differential() -> void:
 			cover["multi_guard"] += 1
 		var r: Dictionary = Ref.solve(m)
 		if not r["complete"]:
+			t.inconclusive("solver vs reference on generated mission %s: the reference search hit its cap, so no comparison was possible" % m.id)
 			continue
 		compared += 1
 		var s: Dictionary = Solver.solve(m)
@@ -94,6 +95,8 @@ func _differential() -> void:
 						banned_agree += 1
 					else:
 						print("    BAN DIFF %s ban=%s ref=%s/%d solver=%s/%d" % [m.id, ban, rb["solved"], rb["ticks"], sb["status"], sb["ticks"]])
+				else:
+					t.inconclusive("banned-cell variant of %s: reference search hit its cap" % m.id)
 		# unseen variant
 		if _sample_idx(m) % 3 == 0:
 			var ru: Dictionary = Ref.solve(m, [], true)
@@ -102,6 +105,8 @@ func _differential() -> void:
 				var su: Dictionary = Solver.solve(m, [], 400000, true)
 				if su["solved"] == ru["solved"] and (not ru["solved"] or su["ticks"] == ru["ticks"]) and (ru["solved"] or su["status"] == "exhausted"):
 					unseen_agree += 1
+			else:
+				t.inconclusive("unseen variant of %s: reference search hit its cap" % m.id)
 	t.check(compared >= SEEDS - 4, "differential: %d of %d generated missions had a complete reference search" % [compared, SEEDS])
 	t.check(agree == compared, "A* and reference BFS agree on solvability and OPTIMAL TICK COUNT for all %d compared missions (%d agree)" % [compared, agree])
 	t.check(banned_cmp >= 6 and banned_agree == banned_cmp, "banned-cell variants agree (%d/%d)" % [banned_agree, banned_cmp])

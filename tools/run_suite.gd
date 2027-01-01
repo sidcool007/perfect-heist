@@ -2,6 +2,10 @@
 extends SceneTree
 var passed := 0
 var failed := 0
+var inconclusive_n := 0
+func inconclusive(name: String) -> void:
+	inconclusive_n += 1
+	print("  INCONCLUSIVE: ", name)
 func check(cond: bool, name: String) -> void:
 	if cond:
 		passed += 1
@@ -19,5 +23,5 @@ func _run() -> void:
 		quit(2)
 		return
 	await script.new().run(self)
-	print("\n%s: %d passed, %d failed" % [which, passed, failed])
+	print("\n%s: %d passed, %d failed, %d inconclusive" % [which, passed, failed, inconclusive_n])
 	quit(1 if failed > 0 else 0)

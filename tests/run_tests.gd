@@ -22,6 +22,12 @@ var app_layer_done := false
 var mobile_done := false
 var failed := 0
 
+var inconclusive_n := 0
+## A case that could not be decided (e.g. a capped reference search). Never counted as a pass; printed and totalled so it is visible.
+func inconclusive(name: String) -> void:
+	inconclusive_n += 1
+	print("  INCONCLUSIVE: ", name)
+
 func check(cond: bool, name: String) -> void:
 	if cond:
 		passed += 1
@@ -58,6 +64,8 @@ func _run() -> void:
 	await preload("res://tests/suites/player_experience_suite.gd").new().run(self)
 	await preload("res://tests/suites/design_suite.gd").new().run(self)
 	preload("res://tests/suites/guard_suite.gd").new().run(self)
+	preload("res://tests/suites/simkey_suite.gd").new().run(self)
+	preload("res://tests/suites/tickorder_suite.gd").new().run(self)
 	await preload("res://tests/suites/board_suite.gd").new().run(self)
 	test_cameras_doors_keys()
 	test_missions()
@@ -65,7 +73,7 @@ func _run() -> void:
 	await test_mobile()
 	check(mobile_done, "async mobile tests ran to completion")
 	check(app_layer_done, "async UI tests ran to completion (a script error inside them would leave this false)")
-	print("\n%d passed, %d failed" % [passed, failed])
+	print("\n%d passed, %d failed, %d inconclusive" % [passed, failed, inconclusive_n])
 	quit(1 if failed > 0 else 0)
 
 func test_pathfinding() -> void:

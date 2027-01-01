@@ -31,7 +31,7 @@ tm = open("TEST_MATRIX.md").read()
 chk("landscape" not in open("README.md").read().lower().replace("no landscape", ""), "README makes no landscape claim")
 # --- document governance (plan 4.2 / 21) ---
 CURRENT = ["README.md", "SSOT.md", "DESIGN_SYSTEM.md", "KNOWN_ISSUES.md", "TEST_MATRIX.md", "RELEASE_READINESS.md", "ASSETS.md",
-           "docs/STORE_LISTING.md", "docs/PRIVACY_POLICY.md", "docs/GAME_RULES.md", "docs/RELEASE_CHECKLIST.md", "docs/SOURCE_OF_TRUTH.md"]
+           "docs/STORE_LISTING.md", "docs/PRIVACY_POLICY.md", "docs/GAME_RULES.md", "docs/RELEASE_CHECKLIST.md", "docs/SOURCE_OF_TRUTH.md", "docs/SIM_TICK_CONTRACT.md"]
 HISTORICAL = ["GAME_DESIGN_AUDIT.md", "UI_UX_AUDIT.md", "PRE_PLAYTEST_READINESS_AUDIT.md", "PLAYER_STUDY.md", "QUALITY_SCORECARD.md", "IMPLEMENTATION_ROADMAP.md"]
 import subprocess
 def commit_exists(sha):

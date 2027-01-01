@@ -12,7 +12,7 @@ S=$(date +%s)
 "$G" --headless --path . -s res://tests/run_tests.gd > "$OUT/tests_core_raw.txt" 2>&1; CORE_EXIT=$?
 CORE_T=$(( $(date +%s) - S ))
 : > "$OUT/tests_suites_raw.txt"; : > "$OUT/suites.tsv"
-for s in save solver schema ui board content accessibility guard audio tutorial player_experience design; do
+for s in save solver schema ui board content accessibility guard audio tutorial player_experience design simkey tickorder; do
   a=$(date +%s); r=$("$G" --headless --path . -s res://tools/run_suite.gd -- $s 2>&1 | tee -a "$OUT/tests_suites_raw.txt" | grep -E "^$s: [0-9]+ passed"); e=${PIPESTATUS[0]}
   p=$(echo "$r" | sed -E 's/.*: ([0-9]+) passed, ([0-9]+) failed.*/\1/'); f=$(echo "$r" | sed -E 's/.*: ([0-9]+) passed, ([0-9]+) failed.*/\2/')
   printf "%s\t%s\t%s\t%s\n" "$s" "${p:-0}" "${f:-?}" "$(( $(date +%s) - a ))" >> "$OUT/suites.tsv"
@@ -33,6 +33,10 @@ for l in open(out + "/suites.tsv"):
     n, p, f, t = l.rstrip("\n").split("\t"); suites.append({"suite": n, "passed": int(p), "failed": f if not f.isdigit() else int(f), "seconds": int(t)})
 # NOTE: tests/run_tests.gd already runs every suite (lines 50-61), so its total INCLUDES them; the standalone suite runs below are a
 # per-suite cross-check, not additional tests. Summing both would double count.
+incon = []
+for fn in ("tests_core_raw.txt", "tests_suites_raw.txt"):
+    for l in open(out + "/" + fn):
+        if "INCONCLUSIVE:" in l: incon.append(l.strip()[:200])
 tot = int(cp)
 suites_sum = sum(s["passed"] for s in suites)
 failed = (int(cf) if cf.isdigit() else 1) + sum((s["failed"] if isinstance(s["failed"], int) else 1) for s in suites)
@@ -44,14 +48,14 @@ d = {"commit": sh("git rev-parse HEAD"), "branch": sh("git branch --show-current
      "commands": ["godot --headless --path . -s res://tests/run_tests.gd", "godot --headless --path . -s res://tools/run_suite.gd -- <suite>"],
      "core": {"exit": int(cexit), "passed": int(cp), "failed": cf, "seconds": int(ct)}, "suites": suites,
      "total_passed": tot, "suites_standalone_sum": suites_sum, "core_own_derived": tot - suites_sum, "reconciliation": "full run total %d = standalone suites %d + core-own %d (core-own is derived by subtraction, not independently counted)" % (tot, suites_sum, tot - suites_sum), "total_failed": failed, "engine_error_lines": int(eerr),
-     "skipped": "not tracked: the harness has only pass/fail (no skip or inconclusive result type yet; see plan 5.3)",
+     "inconclusive": incon, "skipped": "the harness has no skip mechanism; undecidable cases are reported as INCONCLUSIVE (listed in inconclusive)",
      "status": "PASS" if failed == 0 and int(eerr) == 0 and int(cexit) == 0 else "FAIL"}
 json.dump(d, open(out + "/summary.json", "w"), indent=1)
 md = ["# Baseline %s (%s)" % (sha, d["date_utc"]), "", "Status **%s** — full run: %d passed, %s failed (including standalone-suite re-runs), %d engine error lines, core exit %s." % (d["status"], tot, failed, int(eerr), cexit), "",
       "Commit `%s`, branch `%s`, dirty files %s, %s, %s." % (d["commit"], d["branch"], dirty, d["version"], d["godot"]), "",
       "| Suite | Passed | Failed | Seconds |", "|---|---|---|---|", "| core (`tests/run_tests.gd`) | %s | %s | %s |" % (cp, cf, ct)]
 md += ["| %s | %s | %s | %s |" % (s["suite"], s["passed"], s["failed"], s["seconds"]) for s in suites]
-md += ["", "Reconciliation: " + d["reconciliation"] + ".", "", "Skipped / inconclusive: " + d["skipped"], "", "Raw output: `tests_core_raw.txt`, `tests_suites_raw.txt`."]
+md += ["", "Reconciliation: " + d["reconciliation"] + ".", "", "Inconclusive cases: %d (each listed in summary.json). " % len(incon) + d["skipped"], "", "Raw output: `tests_core_raw.txt`, `tests_suites_raw.txt`."]
 open(out + "/summary.md", "w").write("\n".join(md) + "\n")
 print(open(out + "/summary.md").read())
 PY
