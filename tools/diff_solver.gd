@@ -27,7 +27,7 @@ func _init() -> void:
 			agree += 1
 		else:
 			bad.append("seed %d: ref solved=%s ticks=%d | solver solved=%s ticks=%d status=%s noisemakers=%d" % [s, r["solved"], r["ticks"], sv["solved"], sv["ticks"], sv.get("status"), m.noisemakers])
-	print("agree=%d mismatches=%d skipped=%d (first_seed=%d count=%d)" % [agree, bad.size(), skipped, first, n])
+	print("agree=%d mismatches=%d inconclusive_or_empty=%d (first_seed=%d count=%d)" % [agree, bad.size(), skipped, first, n])
 	for b in bad.slice(0, 12):
 		print("  ", b)
-	quit()
+	quit(1 if bad.size() > 0 else 0)

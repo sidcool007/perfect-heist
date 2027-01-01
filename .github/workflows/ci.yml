@@ -34,3 +34,24 @@ jobs:
         with:
           name: test-report
           path: ci-baseline/
+  solver-differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import resources
+        run: "$GODOT" --headless --path . --import || true
+      - name: A* vs independent BFS on 100 generated missions (seeds 100-199; fails on any mismatch, reports inconclusive)
+        run: |
+          "$GODOT" --headless --path . -s res://tools/diff_solver.gd -- 100 100 | tee diff.txt
+          grep -E "^agree=[0-9]+ mismatches=0 " diff.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solver-differential
+          path: diff.txt

@@ -22,6 +22,7 @@ func run(runner) -> void:
 	_noisemaker_candidates()
 	_status_semantics()
 	_handcrafted()
+	_adversarial()
 
 func _sample_missions(n: int) -> Array:
 	var out := []
@@ -30,6 +31,14 @@ func _sample_missions(n: int) -> Array:
 		if not d.is_empty():
 			out.append(Mission.from_dict(d))
 	return out
+
+## Reference search with ONE escalation: the normal cap (400k states) first, then 3M. A case still undecided after that is INCONCLUSIVE.
+## (At 400k, generated missions gen_7 and gen_22-banned were undecided; at 3M both are decided and agree with the solver.)
+func _ref(m, ban: Array = [], unseen := false) -> Dictionary:
+	var r: Dictionary = Ref.solve(m, ban, unseen)
+	if not r["complete"]:
+		r = Ref.solve(m, ban, unseen, 3000000)
+	return r
 
 func _differential() -> void:
 	var agree := 0
@@ -55,7 +64,7 @@ func _differential() -> void:
 			cover["guards"] += 1
 		if m.data.get("guards", []).size() > 1:
 			cover["multi_guard"] += 1
-		var r: Dictionary = Ref.solve(m)
+		var r: Dictionary = _ref(m)
 		if not r["complete"]:
 			t.inconclusive("solver vs reference on generated mission %s: the reference search hit its cap, so no comparison was possible" % m.id)
 			continue
@@ -87,7 +96,7 @@ func _differential() -> void:
 						ban = [pos]
 						break
 			if not ban.is_empty():
-				var rb: Dictionary = Ref.solve(m, ban)
+				var rb: Dictionary = _ref(m, ban)
 				if rb["complete"]:
 					banned_cmp += 1
 					var sb: Dictionary = Solver.solve(m, ban)
@@ -99,7 +108,7 @@ func _differential() -> void:
 					t.inconclusive("banned-cell variant of %s: reference search hit its cap" % m.id)
 		# unseen variant
 		if _sample_idx(m) % 3 == 0:
-			var ru: Dictionary = Ref.solve(m, [], true)
+			var ru: Dictionary = _ref(m, [], true)
 			if ru["complete"]:
 				unseen_cmp += 1
 				var su: Dictionary = Solver.solve(m, [], 400000, true)
@@ -284,3 +293,37 @@ func _handcrafted() -> void:
 	var sw := Solver.solve(w)
 	var rw: Dictionary = Ref.solve(w)
 	t.check(sw["solved"] == rw["solved"] and (not rw["solved"] or sw["ticks"] == rw["ticks"]), "waiting/patrol corridor: solver and reference agree (%s)" % [sw["status"]])
+
+## Plan 5.3 adversarial classes not covered elsewhere: equal-cost alternatives + stable tie-breaking, tick budget, unreachable extraction,
+## cycles, and agreement with the reference on each.
+func _adversarial() -> void:
+	# equal-cost alternatives: an open room has many shortest routes; the answer must be optimal AND identical on every run
+	var open_room = Mission.from_dict({"id": "open", "map": ["#######", "#S...T#", "#.....#", "#....X#", "#######"], "rules": {"max_ticks": 60}})
+	var a := Solver.solve(open_room)
+	var b := Solver.solve(open_room)
+	var ra: Dictionary = Ref.solve(open_room)   # cycles: an open room revisits states constantly
+	t.check(a["solved"] and ra["complete"] and ra["solved"] and a["ticks"] == ra["ticks"] and str(a["primitives"]) == str(b["primitives"]),
+		"equal-cost routes + cycles: optimal (%d ticks = reference %d) and the chosen plan is identical on repeat runs" % [a["ticks"], ra["ticks"]])
+	var rp := Solver.replay(open_room, a["primitives"])
+	t.check(rp["outcome"] == "success" and rp["ticks"] == a["ticks"], "parent reconstruction: the returned primitives replay to success in %d ticks" % rp["ticks"])
+	# tick budget: for every budget the solver and the reference agree, and once a budget suffices every larger one does too
+	var prev_solved := false
+	var mono := true
+	var agree := true
+	var first_ok := -1
+	for budget in range(1, a["ticks"] + 4):
+		var mm = Mission.from_dict({"id": "b", "map": ["#######", "#S...T#", "#.....#", "#....X#", "#######"], "rules": {"max_ticks": budget}})
+		var sb := Solver.solve(mm)
+		var rb: Dictionary = Ref.solve(mm)
+		if not rb["complete"] or sb["solved"] != rb["solved"] or (sb["solved"] and sb["ticks"] != rb["ticks"]) or (not sb["solved"] and sb["status"] != "exhausted"):
+			agree = false
+		if prev_solved and not sb["solved"]:
+			mono = false
+		if sb["solved"] and first_ok < 0:
+			first_ok = budget
+		prev_solved = sb["solved"]
+	t.check(agree and mono and first_ok > 0 and first_ok <= a["ticks"] + 1, "tick budget: solver == reference at every budget 1..%d, monotone, first sufficient budget %d; too-small budgets are proven exhausted" % [a["ticks"] + 3, first_ok])
+	# unreachable extraction: the exit is walled off
+	var cut = Mission.from_dict({"id": "cut", "map": ["#########", "#S.T#..X#", "#########"], "rules": {"max_ticks": 40}})
+	var sc := Solver.solve(cut)
+	t.check(sc["status"] == "exhausted" and not sc["solved"] and sc["ticks"] == -1, "unreachable exit: exhausted (a proof), never 'limit' or a false solution")
