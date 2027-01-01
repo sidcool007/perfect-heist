@@ -1,5 +1,7 @@
 # Perfect Heist — Game Rules (player-facing and engine-facing)
 
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
+
 Source of truth for behaviour is `src/sim/*` (authoritative) and `SSOT.md` (approved requirements). This page states the rules a player can rely on.
 
 ## Goal and stars

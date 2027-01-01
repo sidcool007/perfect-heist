@@ -1,7 +1,7 @@
 ## Style: the design system. "Blueprint noir": a heist planned on a drafting table, in the dark.
 ## One dominant colour (blueprint cyan), one accent (amber = light, action, reward), red/green ONLY for danger/success
-## (always paired with a shape or words). Two type families (both SIL OFL, bundled): Bebas Neue (display) + Barlow (body).
-## Spacing grid 8 px; radii 10 (controls) / 16 (panels) only.
+## (always paired with a shape or words). One UI family (Barlow, SIL OFL, bundled); Bebas Neue is used only for the logo wordmark.
+## Spacing grid 8 px; radii 10 (controls) / 14 (panels).
 extends RefCounted
 const Art = preload("res://src/ui/art.gd")
 

@@ -1,5 +1,7 @@
 # Perfect Heist — Privacy Policy (draft for the store listing)
 
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
+
 *Last updated: 2026-12-31. This is a plain-language draft written by the developer team's tooling; have the publisher review it (and the contact address) before it is hosted.*
 
 **Perfect Heist collects no personal data.**

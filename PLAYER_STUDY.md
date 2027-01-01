@@ -1,5 +1,7 @@
 # Perfect Heist — Player Study (desk study: simulated players + newcomer walk-through)
 
+> **STATUS: HISTORICAL — NOT CURRENT.** Desk study with simulated players on the seven-mission landscape build. It is not human playtest evidence. Kept as dated evidence; do not treat its scores, counts or facts as the current state. Current state: `KNOWN_ISSUES.md` and the (not yet run) human playtest phase.
+
 **What this is, and is not.** I played the game *as a newcomer would* (driving the real UI and reading real renders), and wrote **simulated players** that use the
 authoritative rules. That finds friction, spoilers, unclear wording and structural difficulty problems. It is **not a substitute for human playtesting**: a bot
 cannot tell whether the game is fun, and my own reading of screenshots is one opinion. Nothing here is a measurement of real players.

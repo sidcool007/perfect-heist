@@ -29,4 +29,21 @@ chs = [json.load(open("missions/%s.json" % i))["chapter"] for i in reg]
 chk(chs == sorted(chs), "chapters contiguous in campaign order %s" % chs)
 tm = open("TEST_MATRIX.md").read()
 chk("landscape" not in open("README.md").read().lower().replace("no landscape", ""), "README makes no landscape claim")
+# --- document governance (plan 4.2 / 21) ---
+CURRENT = ["README.md", "SSOT.md", "DESIGN_SYSTEM.md", "KNOWN_ISSUES.md", "TEST_MATRIX.md", "RELEASE_READINESS.md", "ASSETS.md",
+           "docs/STORE_LISTING.md", "docs/PRIVACY_POLICY.md", "docs/GAME_RULES.md", "docs/RELEASE_CHECKLIST.md", "docs/SOURCE_OF_TRUTH.md"]
+HISTORICAL = ["GAME_DESIGN_AUDIT.md", "UI_UX_AUDIT.md", "PRE_PLAYTEST_READINESS_AUDIT.md", "PLAYER_STUDY.md", "QUALITY_SCORECARD.md", "IMPLEMENTATION_ROADMAP.md"]
+import subprocess
+def commit_exists(sha):
+    return subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], capture_output=True).returncode == 0
+for f in CURRENT:
+    t = open(f).read()
+    m = re.search(r"Last verified against commit `([0-9a-f]{7,40})`", t)
+    chk(bool(m) and commit_exists(m.group(1)), "%s carries a 'last verified against commit' line naming a real commit" % f)
+    stale = [l.strip()[:70] for l in t.splitlines() if re.search(r"\bseven\b|\b7 missions\b|\b0\.9\.0\b|\b0\.10\.0\b", l, re.I) and "istoric" not in l]
+    chk(not stale, "%s has no stale seven-mission / 0.9.0 / 0.10.0 statements %s" % (f, stale[:2]))
+    land = [l.strip()[:70] for l in t.splitlines() if "landscape" in l.lower() and not re.search(r"old UI|portrait|replac|no landscape|not landscape", l, re.I)]
+    chk(not land, "%s makes no current landscape claim %s" % (f, land[:2]))
+for f in HISTORICAL:
+    chk("STATUS: HISTORICAL" in open(f).read(), "%s is marked HISTORICAL" % f)
 sys.exit(1 if bad else 0)

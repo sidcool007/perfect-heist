@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the consistency gate verifies that documents name real commits
       - name: Source/document/SDK consistency
         run: |
           python3 tools/check_consistency.py

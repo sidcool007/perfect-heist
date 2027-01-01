@@ -1,5 +1,7 @@
 # Perfect Heist — UI/UX Audit (reliability, visual design, accessibility, touch)
 
+> **STATUS: HISTORICAL — NOT CURRENT.** Snapshot of the landscape UI (0.9.0–0.10.0, 72–80 px targets). The portrait UI replaced it in 0.11.0. Kept as dated evidence; do not treat its scores, counts or facts as the current state. Current state: `docs/audit/05_ui_ux_portrait.md`, `DESIGN_SYSTEM.md`.
+
 **Evidence classes used below** — **[T]** automated test that was run · **[M]** measurement that was run · **[E]** author's visual review of rendered
 screenshots (not a designer, not users) · **[C]** code reading · **[–]** not verified. Nothing here was run on an Android device.
 

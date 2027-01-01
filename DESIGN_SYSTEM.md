@@ -1,40 +1,34 @@
-# Perfect Heist — Design System ("Blueprint noir")
+# Perfect Heist — Design System ("Blueprint noir", portrait)
 
-A heist planned on an architect's drafting table, in the dark. The code is the source of truth: `src/ui/style.gd` (tokens, theme), `src/ui/art.gd` (icons + sprites),
-`src/ui/title_screen.gd`, `case_board.gd`, `map_thumb.gd`, `confetti.gd`, and `board.gd` (in-game art). Everything is vector/procedural: no bitmap art assets to license.
+> **Last verified against commit `2657496` (0.11.0).** Tokens live in `src/ui/style.gd`; icons and sprites in `src/ui/art.gd`; screens in `src/ui/*.gd`.
+
+Portrait-only, 393 dp baseline (phones keep a 393 dp wide layout, tablets expand). Everything is vector/procedural: no bitmap art to license.
 
 ## Principles
-1. **One action per screen.** The amber "key" button is the single primary action (PLAY/CONTINUE, EXECUTE, START PLANNING, NEXT CASE, INVESTIGATE).
-2. **Light = amber.** Guards, spotlights, rewards and actions are amber; blueprint structure is cyan. Red/green appear *only* for danger/success and are **always paired with a shape or words** (tick/cross icons, `X`/`OK` prefixes, `!`/`?` badges, hatching on cones).
-3. **Show consequences.** Live route projection, a red breakpoint marker, a plain-language debrief, a stamped verdict.
-4. **Motion has meaning and is optional.** Press squish, fades, sheet rise, stamp slam, star pops, confetti, guard turning and gliding all stop under **Reduce motion** (`Style.reduce_motion`).
-5. **Touch first.** 72 px floor (buttons 80), enforced by the layout audit over 155 screens/sheets × 5 viewport/scale configurations.
+1. **One primary action per screen**, always the yellow key (CONTINUE / NEW GAME, PLAN HEIST, EXECUTE, NEXT MISSION, RETRY).
+2. **Colour has a job and is never alone.** Player = cyan, guards = red, cameras = blue, target/selection/CTA = yellow, exit/success = green, suspicion/warning = amber. Every state also has a shape, icon or word (`!`/`?` badges, hatched cones, G1/C1 letter markers when enabled, tick/cross icons).
+3. **Show consequences**: live route projection, red catch marker, plain-language debrief with a suggestion.
+4. **Motion is minimal and optional**: press squish, short fades, guard gliding; all off under Reduce motion. No decorative animation during planning.
+5. **Touch first**: 48 dp minimum (primary controls 52–56), enforced by the layout audit over six portrait configs (`ui_suite`).
 
-## Tokens
+## Tokens (`style.gd`)
 | Token | Value | Use |
 |---|---|---|
-| INK / INK_2 | `#0a1020` / `#0e1830` | backgrounds, insets |
-| PANEL / PANEL_2 | `#121c33` / `#1a2847` | sheets / raised controls |
-| LINE | `#2c4270` | borders, blueprint grid |
-| CYAN (CYAN_DIM) | `#4fd8e6` (`#2b7f8c`) | dominant colour: structure, icons, headings |
-| AMBER (HI / DK) | `#ffb938` (`#ffcf6e` / `#b87a0a`) | primary actions, guards' light, stars, numbers |
-| RED / GREEN | `#ff5468` / `#3ddc97` | danger / success, never alone |
-| TEXT / TEXT_DIM | `#eaf2ff` / `#9db0cf` | body / secondary |
-| PAPER (INK, DIM) | `#e9dfc8` (`#1d1a14`, `#5a5240`) | case-file cards |
-Radii 10 (controls) / 14–16 (panels). Spacing grid 8 px. Contrast of every text/graphic pair is computed and asserted (`accessibility_suite`, 37 pairs).
+| INK / INK_2 | `#06111d` / `#08182a` | background / map inset |
+| PANEL / PANEL_2 | `#0b1b2a` / `#10263a` | cards / raised controls |
+| LINE | `#29445a` | borders |
+| CYAN | `#27c8f4` | player, planned route, links |
+| AMBER (yellow) | `#ffd21f` | primary action, target, selection |
+| RED / BLUE | `#ff4d55` / `#35a9ff` | guards / cameras (and their vision) |
+| GREEN / WARN | `#48d66b` / `#ffaa35` | exit, success / suspicion, caution |
+| TEXT / TEXT_DIM | `#f4f7fa` / `#a9bac8` | primary / secondary text |
+Radii: buttons 10, cards 14. Spacing grid 8. Contrast of text/graphic pairs is computed in `accessibility_suite`.
 
-## Type (both SIL OFL 1.1, bundled in `assets/fonts/`)
-**Bebas Neue** — display: titles, buttons, numbers, stamps. **Barlow** (Medium/SemiBold) — body. Two families only.
+## Type (SIL OFL 1.1, bundled in `assets/fonts/`)
+**Barlow** (Medium, SemiBold) is the one UI family. **Bebas Neue** is used only for the logo wordmark. Body 14–16 sp, secondary ≥ 12 sp.
 
 ## Components (theme type variations)
-`Button` (secondary slate key) · `Primary` (amber key, display face) · `Tool` (icon over label) · `Ghost` · `Card` (manila case file) · slider (timeline with amber thumb) · toggles (rounded square + tick) · panels.
-
-## Icons and sprites (`Art`)
-~30 line icons and 11 board sprites authored as SVG strings, rasterised at the exact pixel size needed and cached. Tested: every one yields real pixels; icon colour is themeable.
+`Button` · `Primary` (yellow) · `Tool` / `ToolOn` (dock, icon + label) · `Ghost` · `Danger` · `Tab` / `TabOn` · `Card` / `CardSel` (yellow outline = selected) · sliders (32 px thumb) · toggles (28 px).
 
 ## Screens
-* **Title**: animated blueprint heist (patrolling guard + searchlight, sneaking burglar, dust), logo lockup scaled to screen height, PLAY/CONTINUE, CASE FILES.
-* **Case files**: manila cards with a blueprint thumbnail of the real map, star stamps, state chips (NEW / PLAN SAVED / CLEARED / LOCKED).
-* **HUD**: back, `CASE 03  BACK OFFICE` title, live route chip, Brief / Steps / **EXECUTE**; timeline; icon tool palette; run controls with a play/pause key that shows what it will do.
-* **Board**: blueprint walls with cyan edges and depth lips, sprites for every actor and item, spotlight cones with crisp edges and range fade (still hatched), the *actual walked path* as a glowing route.
-* **Mission report**: ESCAPED / COMPROMISED rubber stamp, earned stars, step count, icon checklist, plain-language "what happened", key moments; confetti on 3★; shake + vibration on failure.
+Main menu · Campaign (chapters) · Mission list · Briefing (BRIEFING / INTEL / CHALLENGES) · Planning board (header, map with zoom/Reset View, status strip, timeline, contextual dock, plan strip, EXECUTE) · Action list · Replay (step, play/pause, 1×/2×/4×, seek, filters) · Event log · Failure / Success debrief · Challenges · Settings (Gameplay, Display, Audio, Accessibility, Data & Save, About) · save-recovery / future-version / failed-save banners. Screenshots: `docs/screenshots/portrait/`.

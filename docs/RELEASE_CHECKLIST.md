@@ -1,4 +1,6 @@
 # Release checklist — 0.11.0
+
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
 | Item | Status |
 |---|---|
 | Full regression `./run_tests.sh` (1671, exit 0) | PASS (see TEST_MATRIX) |

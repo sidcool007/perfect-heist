@@ -1,5 +1,7 @@
 # Known issues and open decisions — Perfect Heist
 
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
+
 ## Not verified (no evidence yet)
 - Planning enjoyment, readability of guard vision, retry motivation: need a UI and human playtests (GDD §23, §24).
 - Android: the debug APK has never been installed on a device or emulator (none available in the build environment), so touch
@@ -23,7 +25,7 @@
 - Whether close-range doubling (+2) is understandable to players; revisit after playtests.
 
 
-## Audit status (0.9.0)
+## Audit status (historical, 0.9.0 — see `docs/audit/` for 0.11.0)
 Open items are tracked with IDs in `PRE_PLAYTEST_READINESS_AUDIT.md`, `GAME_DESIGN_AUDIT.md`, `UI_UX_AUDIT.md` and `RELEASE_READINESS.md`; the
 ordered plan is `IMPLEMENTATION_ROADMAP.md`. Headline open items: **R-03** (never run on a device), **G-05** (no alert propagation — deferred on purpose), no screen-reader support (X-06), economy tuning
 (E-06/E-08) and campaign length (12 missions) need player data. Release signing, AAB and API-36 targeting are done (see `RELEASE_READINESS.md`). A capped

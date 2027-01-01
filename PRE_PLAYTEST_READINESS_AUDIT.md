@@ -1,5 +1,7 @@
 # Perfect Heist — Pre-Playtest Readiness Audit
 
+> **STATUS: HISTORICAL — NOT CURRENT.** Snapshot on branch `audit/pre-playtest-hardening` (2026-12-31, 1255 checks, seven missions). Kept as dated evidence; do not treat its scores, counts or facts as the current state. Current state: `docs/audit/baseline/`, `docs/audit/01`–`09`, `TEST_MATRIX.md`.
+
 **Branch:** `audit/pre-playtest-hardening` (from `main` @ `fc7550c`) · **Date:** 2026-12-31 · **Engine:** Godot 4.3 (headless)
 **Regression:** `./run_tests.sh` → **1255 checks, 0 failed**, exit 0, no engine script errors (script errors fail the run).
 

@@ -1,5 +1,7 @@
 # Perfect Heist — Store listing, age-rating self-assessment, data-safety answers
 
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
+
 *Draft prepared 2026-12-31. These are the **answers the game supports**; the rating itself is issued by the store's questionnaire (IARC on Google Play), never by us. Verify every statement against the shipped build before submitting.*
 
 ## Age suitability (target: suitable for 9+)
@@ -29,8 +31,8 @@
 ## Listing text (draft)
 **Title:** Perfect Heist
 **Short description (80 chars):** Plan the perfect crime on paper, then watch it unfold — no luck, only planning.
-**Full description:** Study the guards. Time the cameras. Grab the keycard, take the target, vanish through the exit — without being seen. Perfect Heist is a calm, tactical puzzle game: you plan every step in advance, press Execute, and watch your plan play out exactly as simulated — no dice, no reflexes. Seven handcrafted missions teach patrols, doors and keycards, camera panels, noisemakers and intel one idea at a time. Earn up to three stars per mission: finish, never be seen, and beat the par time. Works fully offline. No ads, no purchases, no data collected.
+**Full description:** Study the guards. Time the cameras. Grab the keycard, take the target, vanish through the exit — without being seen. Perfect Heist is a calm, tactical puzzle game: you plan every step in advance, press Execute, and watch your plan play out exactly as simulated — no dice, no reflexes. Twelve handcrafted missions in three chapters teach patrols, doors and keycards, camera panels, noisemakers and intel one idea at a time. Earn up to three stars per mission: finish, never be seen, and beat the par time. Works fully offline. No ads, no purchases, no data collected.
 
 ## Store assets (produced, in `docs/store/`)
-`icon_512.png`, `feature_graphic_1024x500.png` (composed from a real game render + original text), and five 1920×1080 landscape screenshots rendered from the game
+`icon_512.png`, `feature_graphic_1024x500.png` (composed from a real game render + original text), and five 1920×1080 **landscape screenshots of the old UI — these no longer represent the game and must be regenerated in portrait before any submission**
 (plan, detection moment, zoom, mission list, how-to-play). **Still missing:** a promo video, tablet-specific screenshots (7"/10"), localised text, a hosted privacy-policy URL.

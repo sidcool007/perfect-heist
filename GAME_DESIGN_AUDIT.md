@@ -1,5 +1,7 @@
 # Perfect Heist — Game Design Audit (economy, stars, guards, content)
 
+> **STATUS: HISTORICAL — NOT CURRENT.** Snapshot of the 0.9.0-era, seven-mission game (2026-12-31). Kept as dated evidence; do not treat its scores, counts or facts as the current state. Current state: `docs/missions/`, `docs/GAME_RULES.md`, `docs/audit/FINAL_READINESS_SCORECARD.md`.
+
 **Scope:** gameplay economy (equipment, information scarcity, par values, three-star incentives), guard behaviour edge cases, mission and
 campaign quality. **Method:** measurements from the solver and authoritative simulation (`tools/mission_report.gd`, `tools/analyze.gd`),
 regression tests (`tests/suites/content_suite.gd` 82 checks, `tests/suites/guard_suite.gd` 21 checks) and reading the rules.

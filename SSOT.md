@@ -1,5 +1,7 @@
 # Perfect Heist — Single Source of Truth (design decisions)
 
+> **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
+
 Source spec: PERFECT_HEIST_GDD_Claude_Code_Spec.md v1.0 (owner-supplied; not stored in the repo). This file records the decisions made where the
 GDD left choices open. Changing any rule below can change mission outcomes: update tests and `CHANGELOG.md` with it.
 This project began inside the Cricket Tactix repository and was moved to its own repository; it is unrelated to Cricket Tactix.

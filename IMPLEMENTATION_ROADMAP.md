@@ -1,5 +1,7 @@
 # Perfect Heist — Implementation Roadmap (dependency order)
 
+> **STATUS: HISTORICAL — NOT CURRENT.** Early dependency-ordered roadmap written for the 0.9.0 build. Kept as dated evidence; do not treat its scores, counts or facts as the current state. Current state: the master execution plan (`docs/MASTER_PLAN.md`).
+
 Status key: ✅ done & test-verified · 🟡 partial · ⬜ open. "Verified" means an automated test or measurement was run (see `TEST_MATRIX.md`).
 
 ## Done on this branch (`audit/pre-playtest-hardening`)
