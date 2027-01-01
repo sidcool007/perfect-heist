@@ -1,4 +1,4 @@
-# Perfect Heist — Quality Scorecard (desk-auditable, 0.9.0)
+# Perfect Heist — Quality Scorecard (desk-auditable, 0.9.0 — **superseded by `docs/audit/FINAL_READINESS_SCORECARD.md` for 0.11.0**)
 
 **How to read this.** You asked for a **9+** game and said *hand/device testing is a different thing*. So this scorecard scores only what can be
 checked from the repository with tools — no device, no human players. Each dimension is scored 0–10 against a written bar, with the evidence and the

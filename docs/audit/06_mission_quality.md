@@ -1,0 +1,4 @@
+# 06 Mission quality
+12 missions, 3 chapters (Training M1–M4, Advanced M5–M9, Master Heists M10–M12), each with design record in `docs/missions/`. Fields per spec: id, name, chapter, difficulty, learning outcome, par, rules, map, guards, cameras, equipment, intel (objectives are the fixed take-target-and-exit), reference solutions (2–6 strategies each), challenges.
+**Scope note:** the spec's 12–15 is met at the low end (12); the chapter split is 4/5/3 rather than a larger Master chapter. Five missions (`m8_night_gallery`, `m9_control_room`, `m10_loading_bay`, `m7_rooftop`, `m11_finale`) are new this branch and are solver-validated, **not play-tested by humans**. Per-mission solver effort is not monotone (chapter medians are); difficulty labels are my own judgement aided by solver effort.
+Evidence: `run_suite -- content` → 356 passed.

@@ -1,0 +1,2 @@
+# 08 Android release
+See `tools/android/build_release.sh` and `docs/RELEASE_CHECKLIST.md`. Target/compile SDK 36, min 21, no permissions. Build artefacts for this branch: see the final report. The universal APK is signed with a throw-away release-type key (not for Play). **Physical-device install/launch/lifecycle testing: NOT RUN.** Portrait orientation is set in the export preset via `window/handheld/orientation` (=portrait).

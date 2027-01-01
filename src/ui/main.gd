@@ -1041,9 +1041,11 @@ func _build_save_banner(parent: Control) -> void:
 	row.add_child(save_banner_label)
 	save_retry_btn = _btn("Retry", func(): _save_now(), 72)
 	save_retry_btn.custom_minimum_size.y = 48
+	save_retry_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(save_retry_btn)
 	save_dismiss_btn = _btn("Dismiss", func(): recovery_dismissed = true; _update_save_ui(), 88)
 	save_dismiss_btn.custom_minimum_size.y = 48
+	save_dismiss_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(save_dismiss_btn)
 	save_banner.visible = false
 	save_banner.resized.connect(func(): _apply_safe_area.call_deferred())   # its wrapped height decides how far the content moves down

@@ -1,5 +1,13 @@
 # Changelog — Perfect Heist
 
+## 0.11.0 — portrait-first UI, 12-mission campaign
+- Portrait UI (393×852 dp baseline) replacing the landscape UI: main menu, chapters, mission list, briefing tabs, planning dock with undo/redo/clear confirmation, Actions list, replay with speed/seek/filters, event log, debriefs, Challenges, Settings categories, persistent save-recovery / future-version / failed-save banners. Spec palette, single sans family (Bebas only for the logo). Removed stamp/confetti animations.
+- Save: structured `{ok, stage, message}` result; documents are validated before any write.
+- Campaign: 12 missions in 3 chapters; optional per-mission challenges recorded separately and never affecting stars.
+- New settings: volume, vision cones, guard paths, tick labels, high contrast, letter markers, haptics.
+- Tests: 1671 checks; layout audit now 6 portrait configs at a 48 dp floor. Fixed: debrief buttons leaked each run.
+- Docs: `docs/audit/*`, `docs/GAME_RULES.md`, `docs/missions/*`.
+
 ## 0.10.0 — UI/UX overhaul ("Blueprint noir")
 - **Design system** (`DESIGN_SYSTEM.md`): tokens, two bundled OFL fonts (Bebas Neue + Barlow), themed button variations (Primary/Tool/Ghost/Card), timeline slider, toggles.
 - **Art library**: ~30 SVG icons + 11 board sprites rasterised on demand (tested to produce real pixels).

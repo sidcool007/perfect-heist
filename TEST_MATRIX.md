@@ -3,7 +3,7 @@
 **Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
 **One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience|design>`.
 `run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
-error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1255 checks, 0 failed, exit 0.**
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run: **1671 checks, 0 failed, exit 0** (0.11.0 portrait build; suites: save 102, solver 34, schema 198, ui 70, board 34, content 356, accessibility 16, guard 21, audio 36, tutorial 17, player_experience 112, design 47, core 628).
 
 ## Suites
 
@@ -50,3 +50,15 @@ error inside a test coroutine would otherwise hide behind a green summary). Late
 * Generated missions are small (≤ 7×5) so exhaustive search is feasible; real missions (22×8) are validated against stored references and by A* only.
 * No colour-vision simulation, no screen-reader test, no localisation test, no memory/battery profile.
 * The engine's "ObjectDB instances leaked at exit" *warning* is printed at the end of headless runs (test nodes alive at `quit`); it is a warning, not an error.
+
+
+## Portrait layout verification (0.11.0)
+| Test ID | Area | Scenario | Setup | Action | Expected result | Automated/manual | Result | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| UI-P1 | Layout | Every screen/page/sheet/tab at 393×852, 360×640, 360×800, 432×960, 800×1280, 360×640@1.2 | headless main scene | layout audit | no clipping/overlap, targets ≥ 48 px, text fits | automated | PASS (ui suite 70) | `tests/suites/ui_suite.gd` |
+| UI-P2 | Layout | Negative controls | injected wide/overlap/tiny control | audit | each reported | automated | PASS | ui suite |
+| UI-P3 | Navigation | Back chain plan → briefing → missions → chapters → menu | real UI | `_go_back()` | each returns to the previous logical screen | automated | PASS | ui suite |
+| UI-P4 | Modals | Taps blocked under a page/bottom sheet | open sheet | tap board | no plan change | automated | PASS | ui suite |
+| UI-P5 | Save banners | failed save / recovered / future version | FaultyFS | trigger | persistent banner with Retry/Dismiss, content shifts down | automated | PASS | save + ui suites |
+| UI-M1 | Device | Touch, lifecycle, TalkBack on a phone | physical device | — | — | manual | NOT RUN | — |
+| PERF-1 | Performance | Frame time on a named mid-range phone | device | — | — | manual | NOT RUN | — |
