@@ -1159,8 +1159,8 @@ func _update_save_ui() -> void:
 		msg = "Save recovered from backup. Your latest progress may be missing."
 		can_dismiss = true
 	save_banner.visible = msg != ""
-	save_banner.size = Vector2(save_banner.size.x, 0.0)   # re-fit the height to the content (a Retry button is taller than a one-line label); the width stays anchored
 	save_banner_label.text = msg
+	save_banner.size = Vector2(save_banner.size.x, 0.0)   # re-fit the height to the content (a Retry button is taller than a one-line label); the width stays anchored
 	save_retry_btn.visible = can_retry
 	save_dismiss_btn.visible = can_dismiss
 	_apply_safe_area.call_deferred()   # the banner's height (it wraps) decides how far the content moves down
