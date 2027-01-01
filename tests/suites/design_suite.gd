@@ -80,25 +80,31 @@ func run(runner) -> void:
 	await t.process_frame
 	await t.process_frame
 	t.check(main.title.visible and not main.cases.visible and main.mode == main.Mode.MENU, "the app opens on the title screen")
-	t.check(main.title.play_btn.custom_minimum_size.y >= 72 and main.title.cases_btn.custom_minimum_size.y >= 72 and main.title.settings_btn.custom_minimum_size.x >= 72, "title buttons meet the touch floor")
-	t.check(main.continue_target() == "m1_gallery" and main.title.play_btn.text.contains("PLAY"), "a fresh save continues into case 1 and says PLAY")
+	t.check(main.title.play_btn.custom_minimum_size.y >= 52 and main.title.campaign_btn.custom_minimum_size.y >= 48 and main.title.settings_btn.custom_minimum_size.y >= 48 and main.title.challenges_btn.custom_minimum_size.y >= 48, "menu buttons meet the 48 dp touch floor")
+	t.check(main.continue_target() == "m1_gallery" and main.title.play_btn.text == "NEW GAME", "a fresh save offers NEW GAME and targets mission 1")
+	t.check(main.title.find_child("Achievements", true, false) == null, "no Achievements entry without real backing data (spec addendum B)")
 	main.save_mgr.record("m1_gallery", 2, 40)
 	main.show_title()
-	t.check(main.continue_target() == "m1b_archive" and main.title.play_btn.text.contains("CASE 02"), "after clearing case 1, CONTINUE points at case 2 (%s)" % main.title.play_btn.text)
-	main.show_cases()
+	t.check(main.continue_target() == "m1b_archive" and main.title.play_btn.text == "CONTINUE", "after clearing mission 1, CONTINUE targets mission 2 (%s)" % main.title.play_btn.text)
+	main.show_campaign()
+	await t.process_frame
+	t.check(main.cases.visible and not main.title.visible and main.menu_view == "chapters", "the chapter list replaces the menu")
+	t.check(main.cases.find_child("Chapter_1", true, false) != null and main.cases.find_child("Chapter_2", true, false) != null, "chapters are cards derived from the mission data")
+	main.show_missions(1)
 	await t.process_frame
 	var locked: Button = main.menu_list.get_node("Mission_m2_back_office")
 	var open_card: Button = main.menu_list.get_node("Mission_m1b_archive")
-	t.check(locked.disabled and not open_card.disabled and main.menu_list.get_child_count() == main.MISSIONS.size(), "locked cases are disabled, the next one is open, every mission has a card")
-	t.check(main.cases.visible and not main.title.visible, "the case files replace the title screen")
+	t.check(locked.disabled and not open_card.disabled and main.menu_list.get_child_count() == main.chapter_missions(1).size(), "locked missions are disabled, the next one is open, every chapter mission has a card")
 	main._go_back()
-	t.check(main.title.visible and not main.cases.visible, "back from the case files returns to the title (not out of the app)")
-	main.show_cases()
+	t.check(main.menu_view == "chapters", "back from the missions returns to the chapters")
+	main._go_back()
+	t.check(main.title.visible and not main.cases.visible, "back from the chapters returns to the main menu (not out of the app)")
+	main.show_missions(1)
 	main.load_mission("m1_gallery")
-	t.check(main.mode == main.Mode.PLAN and not main.menu.visible, "opening a card starts the mission")
+	t.check(main.mode == main.Mode.PLAN and not main.menu.visible and main.sheet_open(), "opening a mission card opens its briefing before planning")
 	main.show_menu("")
-	t.check(main.cases.visible, "leaving a mission returns to the case files")
-	# --- the report
+	t.check(main.cases.visible and main.menu_view == "missions", "leaving a mission returns to its chapter's mission list")
+	# --- the debrief
 	main.save_mgr.set_setting("reduce_motion", true)
 	main.load_mission("m1_gallery")
 	main._close_sheet()
@@ -108,16 +114,10 @@ func run(runner) -> void:
 	main._refresh_plan()
 	main._execute()
 	main.seek(1.0e9, false)
-	t.check(main.stamp_label.text == "ESCAPED" and main.stats_label.text.begins_with("IN "), "success shows the ESCAPED stamp and the step count (%s)" % main.stats_label.text)
-	var earned := 0
-	for i in 3:
-		var tx: ImageTexture = (main.star_row.get_child(i) as TextureRect).texture
-		if tx == Art.icon("star_fill", 64, Style.AMBER):
-			earned += 1
-	t.check(earned == int(main.result["rating"]["stars"]) and main.stamp.modulate.a == 1.0 and main.stamp.scale == Vector2.ONE, "the report shows exactly the stars earned (%d), instantly under Reduce motion" % earned)
-	var rows: int = main.obj_box.get_child_count()
-	t.check(main.obj_box.visible and rows == 3, "three objective rows are listed")
+	t.check(main.deb_status_label.text.begins_with("Mission Complete") and main.deb_status_sub.text.contains("par"), "success debrief: green status with the tick count against par (%s)" % main.deb_status_sub.text)
+	t.check(main.deb_stats.get_child_count() == 4 and main.next_btn.get_parent() == main.deb_btns, "success debrief lists time, seen, actions and challenges, and offers NEXT MISSION")
 	main.save_mgr.set_setting("reduce_motion", false)
+	main._close_sheet()
 	main._edit_plan()
 	main.planner.clear()
 	for a in main.mission.data["known_failures"][0]["actions"]:
@@ -125,11 +125,9 @@ func run(runner) -> void:
 	main._refresh_plan()
 	main._execute()
 	main.seek(1.0e9, false)
-	t.check(main.stamp_label.text == "COMPROMISED" and not main.obj_box.visible and main.stats_label.text.begins_with("SPOTTED"), "failure shows COMPROMISED, no objective list, and where it was spotted")
-	t.check(main.stamp.scale.x > 1.5 and main.stamp.modulate.a < 0.5, "with motion on, the stamp starts big and transparent (it is about to slam in)")
-	await t.create_timer(0.7).timeout
-	t.check(is_equal_approx(main.stamp.scale.x, 1.0) and main.stamp.modulate.a > 0.99, "...and settles at normal size")
-	# --- motion layer: confetti only for three stars; press feedback respects Reduce motion; fades
+	t.check(main.deb_status_label.text == "Mission Failed" and main.deb_status_sub.text != "" and main.deb_suggest.visible and main.deb_head.text == "WHAT HAPPENED", "failure debrief: red status with the exact reason, WHAT HAPPENED and a SUGGESTION")
+	t.check(main.deb_btns.get_child_count() == 3 and main.next_btn.get_parent() == null, "failure debrief offers EDIT PLAN, RETRY and REPLAY (no next mission)")
+	# --- motion layer: press feedback respects Reduce motion
 	main.save_mgr.set_setting("reduce_motion", true)
 	main._apply_settings()
 	t.check(Style.reduce_motion, "the reduce-motion setting reaches the motion helpers")
@@ -148,21 +146,6 @@ func run(runner) -> void:
 	await t.create_timer(0.3).timeout
 	t.check(is_equal_approx(probe.scale.x, 1.0), "and springs back on release")
 	probe.queue_free()
-	main.confetti.stop()
-	main._edit_plan()
-	main.planner.clear()
-	for a in main.mission.data["reference_solutions"][0]["actions"]:
-		main.planner.try_append(a)
-	main._refresh_plan()
-	main._execute()
-	main.seek(1.0e9, false)
-	await t.create_timer(1.6).timeout
-	var stars_now := int(main.result["rating"]["stars"])
-	t.check(main.confetti.active == (stars_now >= 3), "confetti fires exactly for a 3-star result (stars=%d, active=%s)" % [stars_now, str(main.confetti.active)])
-	main.confetti.burst(Vector2(300, 300))
-	t.check(main.confetti.active and main.confetti._parts.size() == 70, "a burst launches 70 pieces")
-	await t.create_timer(2.1).timeout
-	t.check(not main.confetti.active and not main.confetti.visible, "confetti stops by itself")
 	# --- board art uses the sprite library
 	var src := FileAccess.get_file_as_string("res://src/ui/board.gd")
 	t.check(src.contains('_spr("guard"') and src.contains('_spr("player"') and src.contains('"camera_off" if cd["disabled"] else "camera"') and src.contains('_spr("gem"') and src.contains('_spr("locked"') and src.contains('_spr("door"') and src.contains('_spr("key"'), "the board draws sprites for every actor and item")

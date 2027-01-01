@@ -89,14 +89,15 @@ func run(runner) -> void:
 	main._execute()
 	main.seek(1.0e9, false)
 	await t.create_timer(0.9).timeout   # the verdict stamp lands, then the closing sound plays
-	t.check(main.detail.text.contains("Where it went wrong") and _leaks(main.detail.text.replace("[", " ")).is_empty(), "the debrief sheet shows plain wording (leaks: %s)" % [_leaks(main.detail.text)])
+	var shown: String = main.detail.text + " " + main.deb_suggest_label.text + " " + main.deb_status_sub.text
+	t.check(main.detail.text.contains("Trigger") and _leaks(shown.replace("[", " ")).is_empty(), "the debrief page shows plain wording (leaks: %s)" % [_leaks(shown)])
 	t.check(not main.detail.text.contains("Stuck?"), "no 'stuck' nudge after a single failure")
 	t.check(main.sfx_log.size() > 0 and main.sfx_log[main.sfx_log.size() - 1] == "fail", "a failed run ends with the fail sting, not the detection sting playing over it (%s)" % [main.sfx_log])
 	t.check(main.route_chip.text == "", "the route chip is blank outside planning")
 	main._edit_plan()
 	main.planner.clear()
 	main._refresh_plan()
-	t.check(main.route_chip.text == "", "an empty plan shows no route status")
+	t.check(main.route_chip.text.begins_with("Tap the map"), "an empty plan shows the prompt to plan a route, not a status (%s)" % main.route_chip.text)
 	main.planner.try_append(fail[0])
 	main._refresh_plan()
 	t.check(main.route_chip.text.begins_with("OK") or main.route_chip.text.begins_with("!") or main.route_chip.text.begins_with("X"), "after one move the chip shows a status with a symbol (%s)" % main.route_chip.text)

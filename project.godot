@@ -14,7 +14,7 @@ run/main_scene="res://src/ui/main.tscn"
 [display]
 
 window/size/viewport_width=393
-window/size/viewport_height=852
+window/size/viewport_height=640
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1

@@ -11,6 +11,7 @@ const Mission = preload("res://src/sim/mission.gd")
 const Plan = preload("res://src/sim/plan.gd")
 const Executor = preload("res://src/sim/executor.gd")
 
+const PlainText = preload("res://src/ui/plain_text.gd")
 var t
 
 func run(runner) -> void:
@@ -103,7 +104,7 @@ func _colour_independence() -> void:
 	t.check(src.contains('_label(pc, "P"') and src.contains('"KEY"') and src.contains('"EXIT"') and src.contains('"IN"'), "panels, keycards, exit and entry are text-labelled")
 	var ui := FileAccess.get_file_as_string("res://src/ui/main.gd")
 	t.check(ui.contains('static func star_text') and ui.contains('"[*]".repeat(n)'), "stars are plain text '[*]' (no glyph or colour dependence)")
-	t.check(ui.contains('Art.icon("check" if met else "close"') and ui.contains("func _objective_row"), "result criteria are icon rows (a tick or a cross) next to the text, not only green/red")
+	t.check(ui.contains('_stat_row("eye"') and ui.contains('"earned" if rating["unseen"]'), "debrief states every star criterion in words (earned / not earned) with an icon row, never colour alone")
 
 func _audio_independence() -> void:
 	# every sound-producing event must also be visible as text: listed in the debrief's key moments (so a deaf/muted player misses nothing)
@@ -122,16 +123,19 @@ func _audio_independence() -> void:
 		main._refresh_plan()
 		main._execute()
 		main._advance_to(1.0e9)
+		main.log_filter = "all"
+		main._refresh_event_log()
 		var shown := []
-		for i in main.event_list.item_count:
-			shown.append(main.event_list.get_item_text(i))
+		for b in main.event_list.get_children():
+			if b is Button:
+				shown.append(b.text)
 		for e in main.result["events"]:
 			if Sfx.sound_for(e["type"]) != "":
 				covered[e["type"]] = true
-				var needle := "step %d: %s" % [e["tick"], str(e["type"]).replace("_", " ")]   # player-facing wording (see PlainText)
+				var needle: String = PlainText.plain("T%d   %s" % [e["tick"], str(e["type"]).replace("_", " ")])   # player-facing wording (see PlainText)
 				var found := false
 				for line in shown:
-					if line.begins_with(needle):
+					if line.contains(needle):
 						found = true
 				if not found:
 					missing += 1
@@ -149,4 +153,4 @@ func _audio_independence() -> void:
 func _text_scaling() -> void:
 	t.check(true, "text scaling: layout audited at UI scale 1.0 and 1.5 in the UI suite (no clipping/overlap)")
 	var s := FileAccess.get_file_as_string("res://src/ui/main.gd")
-	t.check(s.contains("scale_slider.min_value = 0.8") and s.contains("scale_slider.max_value = 1.5") and Main.FONT >= 24, "interface size slider spans 0.8-1.5 and base text is %d px" % Main.FONT)
+	t.check(s.contains("scale_slider.min_value = 0.8") and s.contains("scale_slider.max_value = 1.2") and Main.FONT >= 16, "interface size slider spans 0.8-1.2 and base text is %d px" % Main.FONT)

@@ -371,7 +371,7 @@ func _ui_banner_and_debounce() -> void:
 	main.save_fs = fs
 	t.root.add_child(main)
 	await t.process_frame
-	t.check(not main.save_banner.visible and main.save_status.text == "Progress saved", "healthy: no banner, status says saved")
+	t.check(not main.save_banner.visible and main.title.status_label.text == "Progress saved", "healthy: no banner, status says saved")
 	# --- debounce: many edits -> zero writes until the timer fires, then one save
 	main.load_mission("m1_gallery")
 	main._close_sheet()
@@ -380,7 +380,7 @@ func _ui_banner_and_debounce() -> void:
 		main._add({"type": "wait", "ticks": 1})
 		main.scale_slider.value = 0.8 + (i % 7) * 0.05   # slider drag -> many value_changed events
 	t.check(fs.ops == ops0, "30 plan edits + 30 slider events cause no disk writes yet (debounced), ops=%d" % (fs.ops - ops0))
-	t.check(main.save_mgr.dirty and main.save_status.text == "Saving...", "status honestly reports unsaved changes while debounced")
+	t.check(main.save_mgr.dirty and main.title.status_label.text == "Saving...", "status honestly reports unsaved changes while debounced")
 	t.check(is_equal_approx(main.get_window().content_scale_factor, main.scale_slider.value), "settings apply live to the window while the disk write is debounced")
 	main._save_now()
 	t.check(not main.save_mgr.dirty and fs.ops - ops0 <= 10, "flush writes once (%d fs ops) and clears dirty" % (fs.ops - ops0))
@@ -390,7 +390,7 @@ func _ui_banner_and_debounce() -> void:
 	main._add({"type": "wait", "ticks": 1})
 	main._save_now()
 	t.check(main.save_banner.visible and main.save_banner_label.text.begins_with("NOT SAVED") and main.save_retry_btn.visible, "failed save shows a persistent banner with Retry")
-	t.check(main.save_status.text == "Progress not saved", "status line reports the failure")
+	t.check(main.title.status_label.text == "Progress not saved", "status line reports the failure")
 	main._say("some ordinary message")
 	main.toast_timer.timeout.emit()
 	t.check(main.save_banner.visible, "toast timeout / new toasts never hide the save banner")

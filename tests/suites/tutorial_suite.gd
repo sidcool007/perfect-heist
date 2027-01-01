@@ -24,12 +24,12 @@ func run(runner) -> void:
 	await t.process_frame
 	main.load_mission("m1_gallery")
 	main._close_sheet()
-	t.check(main.coach_text.begins_with("1/5") and main.toast.visible and main.message.text == main.coach_text, "opening mission 1 shows step 1 in the top band")
+	t.check(main.coach_text.begins_with("1/5") and main.coach_panel.visible and main.coach_label.text == main.coach_text, "opening mission 1 shows step 1 in the coaching row")
 	main._say("some transient message")
 	main.toast_timer.timeout.emit()
-	t.check(main.message.text == main.coach_text and main.toast.visible, "the coaching line comes back after a transient message")
+	t.check(main.coach_panel.visible and main.coach_label.text == main.coach_text and not main.toast.visible, "the coaching row is untouched by a transient toast, which fades on its own")
 	main._say("")
-	t.check(main.message.text == main.coach_text, "clearing a message does not wipe the coaching")
+	t.check(main.coach_panel.visible and main.coach_label.text == main.coach_text, "clearing a message does not wipe the coaching")
 	main.tick_slider.value = 5
 	t.check(main.coach_text.begins_with("2/5"), "scrubbing advances to step 2")
 	var ref: Array = main.mission.data["reference_solutions"][0]["actions"]

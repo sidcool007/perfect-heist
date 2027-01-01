@@ -348,12 +348,12 @@ func test_app_layer() -> void:
 	main._execute()
 	check(main.mode == main.Mode.RUN, "UI enters RUN mode")
 	main._advance_to(100000.0)
-	check(main.mode == main.Mode.RESULT and main.message.text == "MISSION SUCCESS", "UI reaches success result")
+	check(main.mode == main.Mode.RESULT and main.deb_status_label.text.begins_with("Mission Complete") and main.sheet_open(), "UI reaches success result and opens the debrief")
 	main.load_mission("m1_gallery")
 	for a in main.mission.data["known_failures"][0]["actions"]:
 		main.planner.try_append(a)
 	main._execute(); main._advance_to(100000.0)
-	check(main.message.text == "MISSION FAILED" and main.detail.text.contains("Where it went wrong"), "UI shows failure debrief")
+	check(main.deb_status_label.text == "Mission Failed" and main.detail.text.contains("Trigger"), "UI shows failure debrief")
 	# Intel flow in the real UI.
 	main.load_mission("m3_vault")
 	check(main.intel_row.visible and main.planner.intel_left == 2, "UI shows intel row with budget")
@@ -375,23 +375,25 @@ func test_app_layer() -> void:
 	check(m2.mode == m2.Mode.MENU and m2.title.visible, "app starts on the title screen")
 	m2.show_cases()
 	await process_frame
+	m2.show_missions(1)
+	await process_frame
 	check(not m2.menu_list.get_node("Mission_m1_gallery").disabled and m2.menu_list.get_node("Mission_m1b_archive").disabled, "mission 2 locked until mission 1 is cleared")
 	m2.load_mission("m1_gallery")
 	for a in m2.mission.data["reference_solutions"][0]["actions"]:
 		m2.planner.try_append(a)
 	m2._execute(); m2._advance_to(100000.0)
 	check(m2.save_mgr.stars("m1_gallery") >= 1, "result recorded in save")
-	var objs := []
-	for row in m2.obj_box.get_children():
+	var stat_texts := []
+	for row in m2.deb_stats.get_children():
 		for ch in row.get_children():
 			if ch is Label:
-				objs.append(ch.text)
-	check(m2.obj_box.visible and objs.has("Never seen") and objs.size() == 3, "result screen lists the three star criteria (%s)" % [objs])
+				stat_texts.append(ch.text)
+	check(stat_texts.size() == 4 and stat_texts[1].begins_with("Seen:") and m2.detail.text.contains("3 stars"), "debrief lists time, seen, actions, challenges and the rule for each star (%s)" % [stat_texts])
 	m2.show_menu("")
 	await process_frame
 	await process_frame
 	check(not m2.menu_list.get_node("Mission_m1b_archive").disabled, "mission 2 unlocked after clearing mission 1")
-	check(m2.event_list.item_count >= 0, "event list built")
+	check(m2.event_list.get_child_count() >= 1, "event log built")
 	var reloaded = SaveManager.new(m2.save_path)
 	reloaded.load_data()
 	check(reloaded.stars("m1_gallery") >= 1, "progress survives restart (read back from disk)")
@@ -590,25 +592,24 @@ func test_mobile() -> void:
 	main.load_mission("m2_back_office")
 	check(main.sheet_open(), "briefing sheet opens on a new mission")
 	var small := []
-	for b in main.toolbar.get_children():
-		if b is Button and b.custom_minimum_size.y < 64:
-			small.append(b.text)
-	for b in main.top_bar.get_children():
-		if b is Button and b.custom_minimum_size.y < 64:
-			small.append(b.text)
-	check(small.is_empty(), "all toolbar/top-bar buttons are >= 64 logical px tall: %s" % [small])
+	for grp in [main.dock_main, main.top_bar, main.plan_strip]:
+		for b in grp.get_children():
+			if b is Button and b.custom_minimum_size.y < 48:
+				small.append(b.text)
+	check(small.is_empty(), "all dock / header / plan-strip buttons are >= 48 dp tall: %s" % [small])
 	var labels := []
-	for b in main.toolbar.get_children():
+	for b in main.dock_main.get_children():
 		labels.append(b.text)
-	check(labels.has("Disable cam c1") and not labels.has("Intel") and not labels.has("Throw noise"), "toolbar matches mission features (camera only: no intel, no noisemaker)")
+	check(labels == ["MOVE", "WAIT", "MORE"], "m2 dock: MOVE, WAIT, MORE only (no NOISE without a noisemaker): %s" % [labels])
+	check(main.dock_ctx.get_child_count() == 0, "no contextual action is offered before the plan reaches a place where one works")
 	main._close_sheet()
 	check(not main.sheet_open(), "sheet closes")
-	main._show_page("steps", "Your plan")
+	main._show_page("actions", "Action list")
 	main._go_back()
 	check(not main.sheet_open() and main.mode == main.Mode.PLAN, "Android back closes an open sheet first, stays in the mission")
 	main._add({"type": "move_to", "cell": [7, 1]})
 	main._add({"type": "pickup"})
-	check(main.steps_btn.text == "Steps (2)", "steps counter updates")
+	check(main.actions_btn.text == "Actions (2)", "actions counter updates")
 	main.board.cell_clicked.emit(Vector2i(0, 0))
 	check(main.message.text != "" and main.planner.actions.size() == 2, "tapping a wall explains why and changes nothing")
 	# background the app: the draft must already be on disk
@@ -617,8 +618,10 @@ func test_mobile() -> void:
 	disk.load_data()
 	check(not disk.get_draft("m2_back_office").is_empty() and disk.get_draft("m2_back_office")["actions"].size() == 2, "pausing the app persists the unfinished plan")
 	main._go_back()
-	check(main.mode == main.Mode.MENU, "Android back from a mission returns to the menu")
-	check(main.menu_list.get_node("Mission_m1_gallery") != null, "menu rebuilt")
+	check(main.sheet_open() and main.current_page == "briefing", "Android back from planning returns to the briefing")
+	main._go_back()
+	check(main.mode == main.Mode.MENU and main.menu_view == "missions", "Android back from the briefing returns to the mission list")
+	check(main.menu_list.get_node("Mission_m1_gallery") != null, "mission list rebuilt")
 	main.queue_free()
 	await process_frame
 	# cold start (process killed): plan comes back
@@ -630,9 +633,9 @@ func test_mobile() -> void:
 	check(main2.message.text.contains("Restored"), "player is told the plan was restored")
 	main2.load_mission("m4_loading_dock")
 	var labels4 := []
-	for b in main2.toolbar.get_children():
+	for b in main2.dock_main.get_children():
 		labels4.append(b.text)
-	check(labels4.has("Throw noise") and not labels4.has("Intel") and not labels4.has("Disable cam c1"), "m4 toolbar: noisemaker only")
+	check(labels4 == ["MOVE", "WAIT", "NOISE", "MORE"], "m4 dock: NOISE appears because the mission grants a noisemaker: %s" % [labels4])
 	# finishing a mission clears its draft
 	main2.load_mission("m1_gallery")
 	for a in main2.mission.data["reference_solutions"][0]["actions"]:
@@ -642,8 +645,8 @@ func test_mobile() -> void:
 	main2._advance_to(1.0e9)
 	check(main2.save_mgr.get_draft("m1_gallery").is_empty() and main2.save_mgr.stars("m1_gallery") >= 1, "success records stars and clears the draft")
 	check(main2.sheet_open() and main2.result_btn.visible, "debrief sheet opens automatically and can be reopened")
-	main2._jump_to_event(0) if main2.event_list.item_count > 0 else null
-	check(not main2.sheet_open() or main2.event_list.item_count == 0, "jumping to a key moment closes the sheet to show the board")
+	main2._jump_to_event(int(main2.result["events"][0]["tick"]))
+	check(not main2.sheet_open(), "jumping to an event closes the page to show the board at that moment")
 	main2.queue_free()
 	_rm_save(path)
 	mobile_done = true

@@ -43,6 +43,7 @@ const C_BAD := Color("ff8a90")
 const C_BANNER := Color("6b1d26")
 const C_ACCENT := Style.AMBER
 const C_ACCENT_HOVER := Style.AMBER_HI
+const MAX_SCALE := 1.2
 const EDGE := 8            # minimum screen-edge margin (safe-area insets are added on top)
 
 const HELP_TEXT := "[b]Goal[/b]  Take the target and leave through the exit without being seen.\n\n[b]Plan, then watch[/b]  Drag the timeline to study where guards and cameras will be at each tick. Tap the map to add moves. Use WAIT for waits and NOISE for a distraction; KEYCARD, TAKE TARGET, DISABLE and EXIT appear when you stand where they work. Press EXECUTE and watch the plan run. Nothing is random: the same plan always gives the same result.\n\n[b]Guards[/b] (red) watch the red cone; [b]cameras[/b] (blue) watch the blue cone. Walls and doors block sight. A full suspicion meter ends the mission. ! means a guard is staring at you; ? means one is going to look where it last saw you.\n\n[b]Stars[/b]  1 star: finish. 2 stars: never be seen. 3 stars: never be seen and finish within the par time. Optional challenges never change stars.\n\n[b]Map controls[/b]  Pinch or use + / - to zoom for precise taps, drag to pan, the fit button resets the view.\n\n[b]When it goes wrong[/b]  The debrief names the event that broke the plan and gives one suggestion; the event log lets you watch each moment."
@@ -97,7 +98,7 @@ var brief_btn: Button
 var coach_panel: PanelContainer
 var coach_label: Label
 var map_region: Control
-var zoom_box: VBoxContainer
+var zoom_box: HBoxContainer
 var toast: PanelContainer
 var message: Label
 var route_chip: Label
@@ -106,7 +107,7 @@ var scrub_row: Control
 var tick_slider: HSlider
 var tick_label: Label
 var dock: VBoxContainer
-var dock_ctx: HFlowContainer
+var dock_ctx: HBoxContainer
 var dock_main: HBoxContainer
 var move_btn: Button
 var wait_btn: Button
@@ -165,7 +166,7 @@ var deb_head: Label
 var detail: RichTextLabel
 var deb_suggest: PanelContainer
 var deb_suggest_label: Label
-var deb_btns: HBoxContainer
+var deb_btns: HFlowContainer
 var next_btn: Button
 var obj_box: VBoxContainer
 var event_list: VBoxContainer
@@ -238,7 +239,7 @@ func _ready() -> void:
 	_build_menu(stack)
 	_build_sheets(stack)
 	_build_bottom_sheet(stack)
-	_build_save_banner(stack)
+	_build_save_banner(self)   # a root child: it pushes the content down (safe_margin) instead of covering the header
 	_apply_settings()
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
@@ -282,15 +283,14 @@ func _cbtn(t: String, kind: String, cb: Callable, w := 0, primary := false) -> B
 		b.theme_type_variation = "Primary"
 	return b
 
-## Dock button: icon above a 13 sp label, equal width.
+## Dock button: icon and a 13 sp text label, equal width.
 func _tool(t: String, kind: String, cb: Callable, on := false) -> Button:
 	var b := _btn(t, cb, 0)
-	b.custom_minimum_size = Vector2(0, 56)
+	b.custom_minimum_size = Vector2(0, 52)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.theme_type_variation = "ToolOn" if on else "Tool"
 	b.icon = Art.icon(kind, 22, Style.INK if on else Style.CYAN)
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT   # icon beside the label keeps the dock 52 dp tall (short screens)
 	b.expand_icon = false
 	b.clip_text = true
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -311,7 +311,16 @@ func _sync_chip() -> void:
 	if route_chip != null and toast != null:
 		route_chip.modulate.a = 0.0 if toast.visible else 1.0
 
+## Phones (tall, narrow) keep a 393 dp wide layout and gain height; tablets and wide windows expand both ways.
+func _apply_aspect() -> void:
+	var w := get_window()
+	if w == null or w.size.y <= 0:
+		return
+	var ratio := float(w.size.x) / float(w.size.y)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH if ratio < 0.6 else Window.CONTENT_SCALE_ASPECT_EXPAND
+
 func _apply_safe_area() -> void:
+	_apply_aspect()
 	# Notches / status bar / gesture bar: keep controls inside DisplayServer's safe area (no-op on desktop).
 	var inset := [EDGE, EDGE, EDGE, EDGE]   # left, top, right, bottom
 	var win := DisplayServer.window_get_size()
@@ -320,8 +329,14 @@ func _apply_safe_area() -> void:
 	if win.x > 0 and vp.x > 0 and r.size.x > 0 and r.size.y > 0:
 		var k := vp.x / float(win.x)
 		inset = [maxf(EDGE, r.position.x * k), maxf(EDGE, r.position.y * k), maxf(EDGE, (win.x - r.end.x) * k), maxf(EDGE, (win.y - r.end.y) * k)]
+	var banner_h := 0.0
+	if save_banner != null:
+		save_banner.offset_top = float(inset[1])
+		if save_banner.visible:
+			banner_h = maxf(save_banner.size.y, save_banner.get_combined_minimum_size().y) + 6.0
 	for i in 4:
-		safe_margin.add_theme_constant_override(["margin_left", "margin_top", "margin_right", "margin_bottom"][i], int(inset[i]))
+		var v: float = float(inset[i]) + (banner_h if i == 1 else 0.0)
+		safe_margin.add_theme_constant_override(["margin_left", "margin_top", "margin_right", "margin_bottom"][i], int(v))
 
 # ---------- construction: menus ----------
 func _build_menu(parent: Control) -> void:
@@ -347,7 +362,7 @@ func _build_game(parent: Control) -> void:
 	var g := VBoxContainer.new()
 	game = g
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
-	g.add_theme_constant_override("separation", 6)
+	g.add_theme_constant_override("separation", 4)
 	parent.add_child(g)
 	# header: back, mission, tick counter, briefing
 	top_bar = HBoxContainer.new()
@@ -385,7 +400,7 @@ func _build_game(parent: Control) -> void:
 	# map region: the board fills it; zoom controls and the transient toast float over it
 	map_region = Control.new()
 	map_region.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_region.custom_minimum_size = Vector2(0, 150)
+	map_region.custom_minimum_size = Vector2(0, 100)
 	map_region.clip_contents = true
 	g.add_child(map_region)
 	board = Board.new()
@@ -395,9 +410,9 @@ func _build_game(parent: Control) -> void:
 	board.cell_pressed.connect(_on_cell_pressed)
 	board.press_ended.connect(func(): board.preview_path = []; board.preview_blocked = false; board.queue_redraw())
 	map_region.add_child(board)
-	zoom_box = VBoxContainer.new()
+	zoom_box = HBoxContainer.new()   # a row, so it also fits a very short map region
 	zoom_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	zoom_box.offset_left = -56
+	zoom_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	zoom_box.offset_top = 4
 	zoom_box.offset_right = -4
 	zoom_box.add_theme_constant_override("separation", 4)
@@ -471,9 +486,8 @@ func _build_game(parent: Control) -> void:
 	dock = VBoxContainer.new()
 	dock.add_theme_constant_override("separation", 6)
 	g.add_child(dock)
-	dock_ctx = HFlowContainer.new()
-	dock_ctx.add_theme_constant_override("h_separation", 6)
-	dock_ctx.add_theme_constant_override("v_separation", 6)
+	dock_ctx = HBoxContainer.new()   # one row only: the buttons share the width (long labels trim) so the dock never grows taller
+	dock_ctx.add_theme_constant_override("separation", 6)
 	dock.add_child(dock_ctx)
 	toolbar = dock_ctx
 	dock_main = HBoxContainer.new()
@@ -500,8 +514,9 @@ func _build_game(parent: Control) -> void:
 	run_panel = VBoxContainer.new()
 	run_panel.add_theme_constant_override("separation", 6)
 	g.add_child(run_panel)
-	var rrow := HBoxContainer.new()
-	rrow.add_theme_constant_override("separation", 6)
+	var rrow := HFlowContainer.new()   # wraps instead of overflowing on a narrow screen or a large interface size
+	rrow.add_theme_constant_override("h_separation", 6)
+	rrow.add_theme_constant_override("v_separation", 6)
 	run_panel.add_child(rrow)
 	rrow.add_child(_ibtn("step_back", "Step back one tick", _step_back))
 	pause_btn = _ibtn("pause", "Pause or resume", func(): paused = not paused, 56, Style.AMBER)
@@ -510,9 +525,6 @@ func _build_game(parent: Control) -> void:
 	speed_btn = _btn("2x", func(): _cycle_speed(), 56)
 	speed_btn.add_theme_font_override("font", Style.font("bold"))
 	rrow.add_child(speed_btn)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rrow.add_child(sp)
 	log_btn = _cbtn("EVENT LOG", "list", func(): _show_page("event_log", "Event log"), 0)
 	rrow.add_child(log_btn)
 	var srow := HBoxContainer.new()
@@ -551,7 +563,7 @@ func _filter_chip(key: String, text: String, icon: String) -> Button:
 	var b := _btn(text, func(): pass, 0)
 	b.toggle_mode = true
 	b.button_pressed = true
-	b.custom_minimum_size = Vector2(0, 40)
+	b.custom_minimum_size = Vector2(0, 48)
 	b.icon = Art.icon(icon, 16, Style.TEXT)
 	b.add_theme_font_size_override("font_size", 13)
 	b.name = "Filter_" + key
@@ -731,6 +743,8 @@ func _build_debrief_page(body: Control) -> void:
 	deb_status.add_child(sv)
 	deb_status_label = _label("")
 	Style.display(deb_status_label, 22)
+	deb_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # never widen the page on a narrow screen
+	deb_status_label.custom_minimum_size = Vector2(60, 0)
 	sv.add_child(deb_status_label)
 	deb_status_sub = _label("")
 	deb_status_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -775,8 +789,9 @@ func _build_debrief_page(body: Control) -> void:
 	deb_suggest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	deb_suggest_label.custom_minimum_size = Vector2(120, 0)
 	sgv.add_child(deb_suggest_label)
-	deb_btns = HBoxContainer.new()
-	deb_btns.add_theme_constant_override("separation", 6)
+	deb_btns = HFlowContainer.new()
+	deb_btns.add_theme_constant_override("h_separation", 6)
+	deb_btns.add_theme_constant_override("v_separation", 6)
 	pg["foot"].add_child(deb_btns)
 	next_btn = _cbtn("NEXT MISSION", "play", func(): _close_sheet(); _next_mission(), 0, true)
 	next_btn.name = "NextButton"
@@ -790,7 +805,7 @@ func _build_log_page(body: Control) -> void:
 	for f in [["all", "All"], ["player", "Player actions"], ["guards", "Guards"], ["cameras", "Cameras"], ["detection", "Detection"], ["objectives", "Objectives"]]:
 		var key: String = f[0]
 		var c := _btn(f[1], func(): log_filter = key; _refresh_event_log(), 0)
-		c.custom_minimum_size = Vector2(0, 48)
+		c.custom_minimum_size = Vector2(56, 48)
 		c.add_theme_font_size_override("font_size", 13)
 		c.name = "Log_" + key
 		log_chip_row.add_child(c)
@@ -877,11 +892,11 @@ func _build_settings_pages(body: Control) -> void:
 	var c: VBoxContainer = pg["content"]
 	vision_check = _check("Show vision cones", func(): _store_settings())
 	c.add_child(vision_check)
-	paths_check = _check("Show guard patrol paths (known guards only)", func(): _store_settings())
+	paths_check = _check("Show guard patrol paths", func(): _store_settings())
 	c.add_child(paths_check)
-	ticks_check = _check("Show tick numbers on the route", func(): _store_settings())
+	ticks_check = _check("Show route tick numbers", func(): _store_settings())
 	c.add_child(ticks_check)
-	tutorial_check = _check("Show tutorial hints (first mission)", func(): _store_settings(); _update_tutorial())
+	tutorial_check = _check("Tutorial hints", func(): _store_settings(); _update_tutorial())
 	c.add_child(tutorial_check)
 	c.add_child(_label("Default playback speed"))
 	speed_pick = OptionButton.new()
@@ -895,10 +910,10 @@ func _build_settings_pages(body: Control) -> void:
 	# display
 	pg = _page(body, "settings_display")
 	c = pg["content"]
-	c.add_child(_label("Interface size (80 - 130 %)"))
+	c.add_child(_label("Interface size (80 - 120 %)"))
 	scale_slider = HSlider.new()
 	scale_slider.min_value = 0.8
-	scale_slider.max_value = 1.3
+	scale_slider.max_value = 1.2
 	scale_slider.step = 0.05
 	scale_slider.custom_minimum_size = Vector2(0, 48)
 	scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -924,14 +939,14 @@ func _build_settings_pages(body: Control) -> void:
 	volume_slider.value_changed.connect(func(v): _apply_volume(float(v)))
 	volume_slider.drag_ended.connect(func(_changed): _store_settings())
 	c.add_child(volume_slider)
-	haptics_check = _check("Haptics (vibration on failure)", func(): _store_settings())
+	haptics_check = _check("Haptics", func(): _store_settings())
 	c.add_child(haptics_check)
 	# accessibility
 	pg = _page(body, "settings_access")
 	c = pg["content"]
 	contrast_check = _check("High contrast", func(): _store_settings())
 	c.add_child(contrast_check)
-	markers_check = _check("Colour-independent markers (letters on guards and cameras)", func(): _store_settings())
+	markers_check = _check("Letter markers (G1, C1)", func(): _store_settings())
 	c.add_child(markers_check)
 	var ai := _label("Guards and cameras always differ in shape and icon as well as colour; these options add letters and stronger outlines.")
 	ai.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -981,6 +996,7 @@ func _build_bottom_sheet(parent: Control) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bsheet_layer.add_child(dim)
 	var closer := Button.new()   # tapping the dimmed area dismisses the sheet
+	closer.name = "Scrim"   # the dimmed area: tapping it dismisses the sheet (not a normal control: the layout audit skips it)
 	closer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	closer.flat = true
 	closer.focus_mode = Control.FOCUS_NONE
@@ -1003,7 +1019,6 @@ func _build_bottom_sheet(parent: Control) -> void:
 func _build_save_banner(parent: Control) -> void:
 	save_banner = PanelContainer.new()
 	save_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	save_banner.offset_top = 4
 	save_banner.offset_left = 8
 	save_banner.offset_right = -8
 	var sb := StyleBoxFlat.new()
@@ -1011,7 +1026,7 @@ func _build_save_banner(parent: Control) -> void:
 	sb.border_color = Style.RED
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(10)
+	sb.set_content_margin_all(6)
 	save_banner.add_theme_stylebox_override("panel", sb)
 	parent.add_child(save_banner)
 	var row := HBoxContainer.new()
@@ -1022,12 +1037,16 @@ func _build_save_banner(parent: Control) -> void:
 	save_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	save_banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_banner_label.custom_minimum_size = Vector2(80, 0)
+	save_banner.custom_minimum_size = Vector2(0, 60)   # room for a wrapped two-line message and the 52 px Retry / Dismiss button
 	row.add_child(save_banner_label)
 	save_retry_btn = _btn("Retry", func(): _save_now(), 72)
+	save_retry_btn.custom_minimum_size.y = 48
 	row.add_child(save_retry_btn)
 	save_dismiss_btn = _btn("Dismiss", func(): recovery_dismissed = true; _update_save_ui(), 88)
+	save_dismiss_btn.custom_minimum_size.y = 48
 	row.add_child(save_dismiss_btn)
 	save_banner.visible = false
+	save_banner.resized.connect(func(): _apply_safe_area.call_deferred())   # its wrapped height decides how far the content moves down
 
 # ---------- pages ----------
 func _show_page(id: String, title_text: String) -> void:
@@ -1138,9 +1157,11 @@ func _update_save_ui() -> void:
 		msg = "Save recovered from backup. Your latest progress may be missing."
 		can_dismiss = true
 	save_banner.visible = msg != ""
+	save_banner.size = Vector2(save_banner.size.x, 0.0)   # re-fit the height to the content (a Retry button is taller than a one-line label); the width stays anchored
 	save_banner_label.text = msg
 	save_retry_btn.visible = can_retry
 	save_dismiss_btn.visible = can_dismiss
+	_apply_safe_area.call_deferred()   # the banner's height (it wraps) decides how far the content moves down
 	if title != null:
 		title.status_label.text = "Progress not saved" if not err.is_empty() else ("Saving..." if save_mgr.dirty else "Progress saved")
 	if data_status != null:
@@ -1177,6 +1198,10 @@ func _go_back() -> void:
 				_:
 					_persist()
 					get_tree().quit()
+
+func _exit_tree() -> void:
+	if next_btn != null and next_btn.get_parent() == null:   # created once, only parented while a success debrief shows it
+		next_btn.free()
 
 func _notification(what: int) -> void:
 	match what:
@@ -1329,10 +1354,8 @@ func _on_play() -> void:
 # ---------- settings ----------
 func _apply_scale(v: float) -> void:
 	var w := get_window()
-	if w == null:
-		return
-	var max_scale := maxf(1.0, float(w.size.x) / 320.0)   # keep >= 320 logical dp of width: a big scale on a narrow phone is clamped
-	w.content_scale_factor = clampf(v, 0.8, minf(1.3, max_scale))
+	if w != null:
+		w.content_scale_factor = clampf(v, 0.8, MAX_SCALE)   # MAX_SCALE keeps the logical width >= 320 dp (393 / 1.2 = 327)
 
 func _apply_volume(v: float) -> void:
 	var db := linear_to_db(maxf(v, 0.0001))
@@ -1519,13 +1542,11 @@ func load_mission(id: String, skip_brief := false) -> void:
 	_rebuild_dock()
 	_edit_plan()
 	brief_is_screen = false
-	if restored and skip_brief:
+	if restored:   # an unfinished plan resumes straight into planning
 		_say("Restored your unfinished plan.")
 	else:
 		brief_is_screen = true
 		_show_page("briefing", "Briefing")
-		if restored:
-			_say("Restored your unfinished plan.")
 
 func _edit_plan() -> void:
 	mode = Mode.PLAN
@@ -1777,7 +1798,7 @@ func _refresh_dock_ctx() -> void:
 		var act: Dictionary = a["action"]
 		var b := _tool(str(a["label"]), str(a["icon"]), func(): _add(act))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(120, 52)
+		b.custom_minimum_size = Vector2(0, 52)
 		b.name = "Ctx_" + str(a["id"])
 		dock_ctx.add_child(b)
 	dock_ctx.visible = dock_ctx.get_child_count() > 0
@@ -2239,6 +2260,8 @@ func _finish() -> void:
 	# buttons
 	for b in deb_btns.get_children():
 		deb_btns.remove_child(b)
+		if b != next_btn:   # next_btn is reused between debriefs; the others are rebuilt every time
+			b.queue_free()
 	next_btn.visible = ok and MISSIONS.find(mission.id) < MISSIONS.size() - 1
 	var replay_b := _cbtn("REPLAY", "replay", func(): _close_sheet(); _replay(), 0)
 	replay_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

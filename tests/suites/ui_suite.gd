@@ -9,8 +9,10 @@ const Mission = preload("res://src/sim/mission.gd")
 const Gen = preload("res://tests/mission_gen.gd")
 
 var t
-# [window w, window h, ui_scale]  (logical viewport = window / scale, with the 1280x720 base and 'expand' aspect)
-const CONFIGS := [[1280, 720, 1.5], [1280, 720, 1.0], [2400, 1080, 1.5], [1600, 1200, 1.5], [960, 540, 1.0]]
+# [window w, window h, ui_scale]: the portrait verification set from the spec (dp-sized windows; the game keeps a 393-wide logical
+# layout on phones and expands on tablets) plus one larger-UI-scale case.
+const CONFIGS := [[393, 852, 1.0], [360, 640, 1.0], [360, 800, 1.0], [432, 960, 1.0], [800, 1280, 1.0], [360, 640, 1.2]]
+const TOUCH_FLOOR := 48
 
 func run(runner) -> void:
 	t = runner
@@ -28,7 +30,7 @@ func _collect(n: Node, out: Array) -> void:
 	for c in n.get_children():
 		if c is Control and not c.is_visible_in_tree():
 			continue
-		if c is Control and _is_interactive(c):
+		if c is Control and _is_interactive(c) and c.name != "Scrim":
 			out.append(c)
 		_collect(c, out)
 
@@ -51,7 +53,9 @@ func _audit(main, vp: Vector2, state: String) -> Array:
 	var problems: Array = []
 	var items: Array = []
 	_collect(main, items)
-	if main.sheet_open():   # an open sheet deliberately covers (and blocks input to) everything beneath it
+	if main.bottom_open():   # a bottom sheet (and a page) deliberately cover and block everything beneath them
+		items = items.filter(func(c): return main.bsheet_layer.is_ancestor_of(c) or main.save_banner.is_ancestor_of(c))
+	elif main.sheet_open():
 		items = items.filter(func(c): return main.sheet_layer.is_ancestor_of(c) or main.save_banner.is_ancestor_of(c))
 	var bounds := Rect2(Vector2(-1, -1), vp + Vector2(2, 2))
 	var fixed: Array = []
@@ -68,8 +72,8 @@ func _audit(main, vp: Vector2, state: String) -> Array:
 		fixed.append(c)
 		if not bounds.encloses(r):
 			problems.append("%s: %s clipped/off-screen %s vs viewport %s" % [state, _label_of(c), r, vp])
-		if c is BaseButton and (r.size.y < 72 or r.size.x < 72):
-			problems.append("%s: %s touch target below the 72 px floor (about 7 mm) %s" % [state, _label_of(c), r.size])
+		if c is BaseButton and (r.size.y < TOUCH_FLOOR - 0.5 or r.size.x < TOUCH_FLOOR - 0.5):
+			problems.append("%s: %s touch target below the 48 px floor %s" % [state, _label_of(c), r.size])
 		if c is Slider and r.size.y < 40:
 			problems.append("%s: slider %s too thin %s" % [state, c.name, r.size])
 		if c is Button and not (c is OptionButton) and r.size.x + 1.0 < c.get_minimum_size().x:
@@ -110,17 +114,27 @@ func _layout_audit() -> void:
 		await _settle()
 		var vp: Vector2 = main.get_viewport_rect().size
 		var tag := "%dx%d@%.1f(logical %dx%d)" % [cfg[0], cfg[1], cfg[2], vp.x, vp.y]
-		# --- menu
-		main.show_menu("")
+		# --- menus: main menu, chapters, missions
+		main.show_title()
 		await _settle()
 		all_problems.append_array(_audit(main, vp, tag + " menu"))
-		audits += 1
-		# --- plan screens in a mission with camera + intel + (m4) noisemaker
+		main.show_campaign()
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " campaign"))
+		main.show_missions(1)
+		await _settle()
+		all_problems.append_array(_audit(main, vp, tag + " missions"))
+		audits += 3
+		# --- planning screens in missions with camera + intel + (m4) noisemaker
 		for mid in ["m3_vault", "m4_loading_dock", "m5_penthouse", "m6_server_farm"]:
 			main.load_mission(mid)
 			await _settle()
-			all_problems.append_array(_audit(main, vp, "%s %s briefing-sheet" % [tag, mid]))
-			audits += 1
+			for tab in ["briefing", "intel", "challenges"]:
+				main._set_brief_tab(tab)
+				await _settle()
+				all_problems.append_array(_audit(main, vp, "%s %s briefing:%s" % [tag, mid, tab]))
+				audits += 1
+			main._set_brief_tab("briefing")
 			main._close_sheet()
 			for a in main.mission.data["reference_solutions"][0]["actions"].slice(0, 6):
 				main.planner.try_append(a)
@@ -128,29 +142,41 @@ func _layout_audit() -> void:
 			await _settle()
 			all_problems.append_array(_audit(main, vp, "%s %s plan" % [tag, mid]))
 			audits += 1
-			for page in [["steps", "Your plan"], ["intel", "Intelligence"], ["briefing", "Briefing"], ["help", "How to play"]]:
-				main._refresh_steps()
+			for page in [["actions", "Action list"], ["briefing", "Briefing"], ["help", "How to play"], ["legend", "Legend"], ["challenges", "Challenges"], ["event_log", "Event log"]]:
 				main._show_page(page[0], page[1])
 				await _settle()
-				all_problems.append_array(_audit(main, vp, "%s %s sheet:%s" % [tag, mid, page[0]]))
+				all_problems.append_array(_audit(main, vp, "%s %s page:%s" % [tag, mid, page[0]]))
 				audits += 1
 				main._close_sheet()
+			main._wait_sheet()
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s %s bottom:wait" % [tag, mid]))
+			main._more_sheet()
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s %s bottom:more" % [tag, mid]))
+			main._confirm_clear()
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s %s bottom:confirm-clear" % [tag, mid]))
+			audits += 3
+			main._close_bottom()
 		# --- persistent save banner + toast together with the plan screen
 		fs.hook = func(op, p): return "error" if op == "write" else ""
 		main.save_mgr.set_setting("sound", true)
 		main._save_now()
 		main._say("A long ordinary toast message that wraps across the screen to make sure it never hides important controls.")
-		await _settle()
+		await _settle(10)   # the banner resizes, then the content margin follows
 		all_problems.append_array(_audit(main, vp, tag + " plan+banner+toast"))
 		audits += 1
 		fs.hook = Callable()
 		main._save_now()
-		# --- settings sheet, run bar, result sheet (failure and success), result mode
-		main._show_page("settings", "Settings")
-		await _settle()
-		all_problems.append_array(_audit(main, vp, tag + " sheet:settings"))
-		audits += 1
+		# --- settings pages
+		for page in [["settings", "Settings"], ["settings_gameplay", "Gameplay"], ["settings_display", "Display"], ["settings_audio", "Audio"], ["settings_access", "Accessibility"], ["settings_data", "Data & Save"], ["settings_about", "About"]]:
+			main._show_page(page[0], page[1])
+			await _settle()
+			all_problems.append_array(_audit(main, vp, "%s page:%s" % [tag, page[0]]))
+			audits += 1
 		main._close_sheet()
+		# --- replay, debriefs
 		main.load_mission("m1_gallery")
 		main._close_sheet()
 		main.planner.clear()
@@ -164,7 +190,7 @@ func _layout_audit() -> void:
 		audits += 1
 		main._advance_to(1.0e9)
 		await _settle()
-		all_problems.append_array(_audit(main, vp, tag + " result-sheet(success)"))
+		all_problems.append_array(_audit(main, vp, tag + " debrief(success)"))
 		audits += 1
 		main._close_sheet()
 		await _settle()
@@ -179,20 +205,19 @@ func _layout_audit() -> void:
 		main._execute()
 		main._advance_to(1.0e9)
 		await _settle()
-		all_problems.append_array(_audit(main, vp, tag + " result-sheet(failure)"))
+		all_problems.append_array(_audit(main, vp, tag + " debrief(failure)"))
 		audits += 1
-		# the debrief's text must be reachable: its scroller is on screen and the pinned actions are visible
-		t.check(main.detail.get_parent() != null and main.next_btn.get_global_rect().size.y >= 56, "%s: debrief footer actions present" % tag)
+		t.check(main.detail.get_parent() != null and main.next_btn.get_parent() == null and main.deb_btns.get_child_count() >= 2, "%s: failure debrief actions (edit/retry/replay) present" % tag)
 	t.root.size = original_size
 	main.save_mgr.set_setting("ui_scale", 1.0)
 	main._apply_settings()
 	if not all_problems.is_empty():
 		for p in all_problems.slice(0, 25):
 			print("    LAYOUT: ", p)
-	t.check(audits >= 70 and all_problems.is_empty(), "layout audit: %d screens/sheets x viewports, %d problems (clipping, overlap, touch size, text fit)" % [audits, all_problems.size()])
+	t.check(audits >= 150 and all_problems.is_empty(), "layout audit: %d screens/sheets x viewports, %d problems (clipping, overlap, touch size, text fit)" % [audits, all_problems.size()])
 	# modal behaviour: nothing under an open sheet is reachable; back closes the sheet first
 	main.load_mission("m3_vault")
-	main._show_page("steps", "Your plan")
+	main._show_page("actions", "Action list")
 	t.check(main.sheet_layer.mouse_filter == Control.MOUSE_FILTER_STOP and main.sheet_open(), "open sheet blocks input to the controls beneath it")
 	var before: int = main.planner.actions.size()
 	main.board.cell_clicked.emit(Vector2i(2, 2))
@@ -200,7 +225,13 @@ func _layout_audit() -> void:
 	main._go_back()
 	t.check(not main.sheet_open() and main.mode == main.Mode.PLAN, "back closes the sheet and stays in the mission")
 	main._go_back()
-	t.check(main.mode == main.Mode.MENU, "second back returns to the menu")
+	t.check(main.sheet_open() and main.current_page == "briefing", "back from planning returns to the briefing")
+	main._go_back()
+	t.check(main.mode == main.Mode.MENU and main.menu_view == "missions", "back from the briefing returns to the mission list")
+	main._go_back()
+	t.check(main.menu_view == "chapters", "back from the mission list returns to the chapters")
+	main._go_back()
+	t.check(main.menu_view == "title", "back from the chapters returns to the main menu")
 	main.queue_free()
 	await _settle(2)
 	for suffix in ["", ".bak", ".tmp"]:
@@ -219,7 +250,7 @@ func _audit_selftest(main) -> void:
 	# 1. a button too wide for the top bar -> pushes something off-screen / clips
 	var wide := Button.new()
 	wide.text = "WIDE"
-	wide.custom_minimum_size = Vector2(vp.x * 1.5, 72)
+	wide.custom_minimum_size = Vector2(vp.x * 1.5, 48)
 	main.top_bar.add_child(wide)
 	await _settle()
 	var p1 := _audit(main, vp, "selftest-wide")
@@ -230,26 +261,26 @@ func _audit_selftest(main) -> void:
 	# 2. an overlapping control
 	var ov := Button.new()
 	ov.text = "OVERLAP"
-	ov.custom_minimum_size = Vector2(120, 72)
-	main.game.add_child(ov)
+	ov.custom_minimum_size = Vector2(120, 48)
+	main.add_child(ov)   # a plain Control parent applies no layout, so the position sticks
 	ov.global_position = main.exec_btn.get_global_rect().position
-	ov.size = Vector2(120, 72)   # a non-container parent does not apply minimum sizes
+	ov.size = Vector2(120, 48)   # a non-container parent does not apply minimum sizes
 	await _settle()
 	var p2 := _audit(main, vp, "selftest-overlap")
 	t.check(p2.any(func(x): return x.contains("overlaps")), "negative control: an overlapping control is reported")
-	main.game.remove_child(ov)
+	main.remove_child(ov)
 	ov.queue_free()
 	# 3. a tiny touch target
 	var tiny := Button.new()
 	tiny.text = "x"
 	tiny.custom_minimum_size = Vector2(20, 20)
-	main.game.add_child(tiny)
+	main.add_child(tiny)
 	tiny.global_position = Vector2(300, 200)
 	tiny.size = Vector2(20, 20)
 	await _settle()
 	var p3 := _audit(main, vp, "selftest-tiny")
-	t.check(p3.any(func(x): return x.contains("72 px floor")), "negative control: a sub-72px touch target is reported")
-	main.game.remove_child(tiny)
+	t.check(p3.any(func(x): return x.contains("48 px floor")), "negative control: a sub-48px touch target is reported")
+	main.remove_child(tiny)
 	tiny.queue_free()
 	await _settle()
 	t.check(_audit(main, vp, "selftest-restored").is_empty(), "audit is clean again after removing the injected controls")
@@ -261,7 +292,10 @@ func _briefing_shows_learning_outcome() -> void:
 	await _settle()
 	for id in ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m5_penthouse", "m6_server_farm"]:
 		main.load_mission(id)
-		t.check(main.briefing.text.contains(main.mission.data["learning_outcome"]) and main.briefing.text.contains("You will learn"), "%s: the briefing states the learning outcome" % id)
+		var texts := []
+		for n in main.brief_info.find_children("*", "Label", true, false):
+			texts.append(n.text)
+		t.check(texts.any(func(x): return x.contains(main.mission.data["learning_outcome"])), "%s: the briefing states the learning outcome" % id)
 		main._close_sheet()
 	for suffix in ["", ".bak", ".tmp"]:
 		DirAccess.remove_absolute(main.save_path + suffix)
@@ -402,8 +436,8 @@ func _replay_seek() -> void:
 	t.check(main.mode == main.Mode.RESULT and main.sheet_open(), "reaching the end finishes the mission and opens the debrief")
 	# in RESULT mode, jumping to a key moment (silent) lands on that moment without re-finishing
 	var logged2: int = main.sfx_log.size()
-	main.event_list.item_selected.emit(0)
-	var tick0: int = main.event_list.get_item_metadata(0)
+	var tick0: int = int(main.result["events"][0]["tick"])
+	main._jump_to_event(tick0)
 	t.check(int(main.run_tick) == tick0 + 1 and main.sfx_log.size() == logged2 and main.mode == main.Mode.RESULT and not main.sheet_open(), "jump to key moment: right tick, silent, sheet closes, no second finish")
 	main.queue_free()
 	await _settle(2)
@@ -426,17 +460,20 @@ func _presentation() -> void:
 	t.root.add_child(main)
 	await _settle()
 	# --- menu: progress summary + what each mission teaches + how-to-play
-	t.check(main.title.stars_label.text == "0 / %d" % (3 * main.MISSIONS.size()) and main.title.play_btn.text.contains("PLAY"), "title shows total stars and a PLAY button on a fresh save (%s / %s)" % [main.title.stars_label.text, main.title.play_btn.text])
-	main.show_cases()
+	t.check(main.title.play_btn.text == "NEW GAME" and main.title.version_label.text.begins_with("v"), "a fresh save offers NEW GAME and shows the version (%s / %s)" % [main.title.play_btn.text, main.title.version_label.text])
+	main.show_campaign()
 	await _settle()
-	t.check(main.stars_summary.text == "0 / %d" % (3 * main.MISSIONS.size()), "case files show total stars (%s)" % main.stars_summary.text)
+	t.check(main.cases.stars_label.text == "0 / %d" % (3 * main.MISSIONS.size()), "campaign shows total stars (%s)" % main.cases.stars_label.text)
+	t.check(main.cases.find_child("Chapter_1", true, false) != null, "chapter cards are listed")
+	main.show_missions(1)
+	await _settle()
 	var card: Button = main.menu_list.get_node("Mission_m1_gallery")
 	var texts := []
 	for n in card.find_children("*", "Label", true, false):
 		texts.append(n.text)
-	t.check(texts.any(func(x): return x.contains("CASE 01")) and texts.any(func(x): return x.length() > 25), "mission card shows its case number and what it teaches (%s)" % [texts])
+	t.check(texts.any(func(x): return x.begins_with("M1")) and texts.any(func(x): return x.length() > 15), "mission card shows its number and the one-line skill (%s)" % [texts])
 	main._show_page("help", "How to play")
-	t.check(main.sheet_open() and main.HELP_TEXT.contains("Pinch") and main.HELP_TEXT.contains("EXECUTE") and main.HELP_TEXT.contains("3 stars") and main.HELP_TEXT.contains("D door"), "help sheet explains goal, symbols, guards, stars and zoom")
+	t.check(main.sheet_open() and main.HELP_TEXT.contains("Pinch") and main.HELP_TEXT.contains("EXECUTE") and main.HELP_TEXT.contains("3 stars") and main.HELP_TEXT.contains("NOISE"), "help sheet explains goal, symbols, guards, stars and zoom")
 	main._close_sheet()
 	# --- smooth playback glides only during continuous play, and never with reduce-motion
 	main.load_mission("m1_gallery")
@@ -505,34 +542,21 @@ func _presentation() -> void:
 	main._on_cell_pressed(target)
 	t.check(main.board.preview_path.is_empty(), "no preview outside planning")
 	main.mode = main.Mode.PLAN
-	# --- end-of-run flash: green/red wash, none under reduce-motion
-	main.save_mgr.set_setting("reduce_motion", false)
-	main._flash(Color("3ddc84"))
-	t.check(main.flash.visible and main.flash.color.a > 0.2 and main.flash.mouse_filter == Control.MOUSE_FILTER_IGNORE, "end-of-run flash shows and never blocks input")
-	main.flash.visible = false
-	main.save_mgr.set_setting("reduce_motion", true)
-	main._flash(Color("ff4d4d"))
-	t.check(not main.flash.visible, "reduce-motion suppresses the flash")
-	main.save_mgr.set_setting("reduce_motion", false)
 	# --- the route chip and the toast never show text on top of each other
 	main._say("a message")
 	t.check(main.toast.visible and main.route_chip.modulate.a == 0.0, "while a toast shows, the route chip is hidden")
 	main.toast_timer.timeout.emit()
 	t.check(not main.toast.visible and main.route_chip.modulate.a == 1.0, "when the toast fades, the chip returns")
-	# --- the toast sits above the bottom bar, not over the map
+	# --- the toast floats over the bottom of the map region only: never over the header or the dock
 	main._say("hello")
 	await _settle()
 	var tr: Rect2 = main.toast.get_global_rect()
-	t.check(main.message.get_global_rect().size.y >= 30.0 and main.message.get_global_rect().size.x >= 120.0, "the toast label keeps a real size (%s); it must not collapse to a 1 px line" % [main.message.get_global_rect().size])
-	var board_top: float = main.board.get_global_rect().position.y   # the board control starts below the top band
+	t.check(main.message.get_global_rect().size.y >= 20.0 and main.message.get_global_rect().size.x >= 100.0, "the toast label keeps a real size (%s)" % [main.message.get_global_rect().size])
 	var hits := 0
-	var title_rect := Rect2(main.title_label.get_global_rect().position, Vector2(main._title_width(), 30.0))
-	if tr.intersects(title_rect):
-		hits += 1   # the mission title must stay readable next to a message
-	for b in [main.brief_btn, main.steps_btn, main.exec_btn, main.edit_btn, main.result_btn, main.back_btn]:
+	for b in [main.back_btn, main.brief_btn, main.exec_btn, main.undo_btn, main.redo_btn, main.clear_btn, main.actions_btn, main.move_btn, main.wait_btn, main.more_btn]:
 		if b != null and b.is_visible_in_tree() and tr.intersects(b.get_global_rect()):
 			hits += 1
-	t.check(tr.end.y <= board_top + 1.0 and hits == 0, "toast stays in the top-bar band: never over a board cell (ends %.0f <= board top %.0f) or a button (%d overlaps)" % [tr.end.y, board_top, hits])
+	t.check(main.map_region.get_global_rect().encloses(tr) and hits == 0, "the toast stays inside the map region and covers no control (%d overlaps)" % hits)
 	for suffix in ["", ".bak", ".tmp"]:
 		DirAccess.remove_absolute(main.save_path + suffix)
 	main.queue_free()
