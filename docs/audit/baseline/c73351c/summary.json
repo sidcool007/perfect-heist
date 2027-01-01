@@ -1,0 +1,104 @@
+{
+ "commit": "c73351c290ac760781a05dfc10ab6bc69dd3c4c6",
+ "branch": "phase0/baseline-ci-sdk",
+ "worktree_dirty_files": 7,
+ "date_utc": "2027-01-01T15:30:21.564140Z",
+ "version": "version/name=\"0.11.0\"",
+ "godot": "4.3.stable.official.77dcf97d8",
+ "java": "Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37995 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=",
+ "export_templates_4.3": true,
+ "android_sdk_env": false,
+ "release_keystore_env_set": false,
+ "commands": [
+  "godot --headless --path . -s res://tests/run_tests.gd",
+  "godot --headless --path . -s res://tools/run_suite.gd -- <suite>"
+ ],
+ "core": {
+  "exit": 0,
+  "passed": 1671,
+  "failed": "0",
+  "seconds": 401
+ },
+ "suites": [
+  {
+   "suite": "save",
+   "passed": 102,
+   "failed": 0,
+   "seconds": 1
+  },
+  {
+   "suite": "solver",
+   "passed": 34,
+   "failed": 0,
+   "seconds": 103
+  },
+  {
+   "suite": "schema",
+   "passed": 198,
+   "failed": 0,
+   "seconds": 32
+  },
+  {
+   "suite": "ui",
+   "passed": 70,
+   "failed": 0,
+   "seconds": 14
+  },
+  {
+   "suite": "board",
+   "passed": 34,
+   "failed": 0,
+   "seconds": 0
+  },
+  {
+   "suite": "content",
+   "passed": 356,
+   "failed": 0,
+   "seconds": 188
+  },
+  {
+   "suite": "accessibility",
+   "passed": 16,
+   "failed": 0,
+   "seconds": 1
+  },
+  {
+   "suite": "guard",
+   "passed": 21,
+   "failed": 0,
+   "seconds": 1
+  },
+  {
+   "suite": "audio",
+   "passed": 36,
+   "failed": 0,
+   "seconds": 3
+  },
+  {
+   "suite": "tutorial",
+   "passed": 17,
+   "failed": 0,
+   "seconds": 1
+  },
+  {
+   "suite": "player_experience",
+   "passed": 112,
+   "failed": 0,
+   "seconds": 2
+  },
+  {
+   "suite": "design",
+   "passed": 47,
+   "failed": 0,
+   "seconds": 1
+  }
+ ],
+ "total_passed": 1671,
+ "suites_standalone_sum": 1043,
+ "core_own_derived": 628,
+ "reconciliation": "full run total 1671 = standalone suites 1043 + core-own 628 (core-own is derived by subtraction, not independently counted)",
+ "total_failed": 0,
+ "engine_error_lines": 0,
+ "skipped": "not tracked: the harness has only pass/fail (no skip or inconclusive result type yet; see plan 5.3)",
+ "status": "PASS"
+}

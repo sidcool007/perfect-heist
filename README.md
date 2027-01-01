@@ -15,12 +15,10 @@ validation, and a measured pre-playtest audit. **Not yet run on a real Android d
 ![Mission report](docs/screenshots/report_success.png)
 
 ## Play (mobile-first, portrait)
-Built for phones: the board fills the screen, actions live in a thumb-reachable bottom toolbar (80 px targets), and briefing /
-plan steps / intel / debrief are full-screen sheets. Drag the slider to study patrols, tap the map to add moves, use the toolbar
-for waits, keycard, camera, noisemaker and intel, then EXECUTE. Pressing a map cell previews the route a tap would add (a red cross if it would be refused). Landscape is deliberate: the maps are wide, and landscape keeps
-a tap target about 8 mm. Android back button closes a sheet, then leaves the mission, then the app; your unfinished plan is
-saved on every change and when the app is backgrounded, so a killed app resumes where you left off. On desktop the same UI
-works with the mouse.
+Built for phones held upright (393 dp baseline). Campaign → chapter → mission → briefing → planning board. Drag the timeline to study patrols,
+tap the map to add moves, use the dock (MOVE, WAIT, NOISE, MORE plus contextual KEYCARD / TAKE TARGET / DISABLE / EXIT), then EXECUTE and watch the
+replay (step, speed, seek, event log). Pressing a map cell previews the route a tap would add (a red cross if it would be refused). The Android back
+button returns to the previous logical screen; your unfinished plan is saved on every change and when the app is backgrounded. On desktop the same UI works with the mouse.
 
 ## Android release build (Play-ready bundle)
 `tools/android/build_release.sh` builds a **signed AAB (target API 36, minSdk 21, no permissions)** and a signed APK, then verifies them (apksigner v1–v3,

@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: "4.3-stable"
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Source/document/SDK consistency
+        run: |
+          python3 tools/check_consistency.py
+          tools/android/check_sdk_consistency.sh
+      - name: Install Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Full automated suite (imports resources, validates all missions, fails on any engine error)
+        run: GODOT="$GODOT" ./run_tests.sh
+      - name: Baseline report (machine-readable)
+        if: always()
+        run: GODOT="$GODOT" tools/baseline.sh ci-baseline || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: ci-baseline/
