@@ -30,8 +30,8 @@ func _draw() -> void:
 				draw_rect(r, Color(Style.INK_2.r, Style.INK_2.g, Style.INK_2.b, a))
 				match t:
 					"D": draw_rect(r.grow(-k * 0.22), Color("c89a52", a))
-					"L": draw_rect(r.grow(-k * 0.15), Color(Style.RED.r, Style.RED.g, Style.RED.b, a))
-					"K": draw_circle(r.get_center(), k * 0.3, Color("b08cf0", a))
+					"L": draw_rect(r.grow(-k * 0.15), Color(0.85, 0.3, 0.35, a))
+					"K": draw_circle(r.get_center(), k * 0.3, Color("ffd21f", a))
 					"T":
 						var cc := r.get_center()
 						var d := k * 0.42
@@ -44,10 +44,10 @@ func _draw() -> void:
 			pts.append(org + (Vector2(float(p[0]), float(p[1])) + Vector2(0.5, 0.5)) * k)
 		if pts.size() >= 2:
 			pts.append(pts[0])
-			draw_polyline(pts, Color(Style.AMBER.r, Style.AMBER.g, Style.AMBER.b, 0.65 * a), maxf(1.5, k * 0.12))
+			draw_polyline(pts, Color(Style.RED.r, Style.RED.g, Style.RED.b, 0.7 * a), maxf(1.5, k * 0.12))
 		if pts.size() >= 1:
-			draw_circle(pts[0], maxf(2.5, k * 0.3), Color(Style.AMBER.r, Style.AMBER.g, Style.AMBER.b, a))
+			draw_circle(pts[0], maxf(2.5, k * 0.3), Color(Style.RED.r, Style.RED.g, Style.RED.b, a))
 	for cd in mission.data.get("cameras", []):
 		var cp: Array = cd["pos"]
 		var cr := Rect2(org + Vector2(float(cp[0]), float(cp[1])) * k, Vector2(k, k)).grow(-k * 0.1)
-		draw_rect(cr, Color(Style.RED.r, Style.RED.g, Style.RED.b, a))
+		draw_rect(cr, Color(Style.BLUE.r, Style.BLUE.g, Style.BLUE.b, a))

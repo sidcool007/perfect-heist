@@ -385,5 +385,7 @@
   "suspicion_threshold": 3,
   "throw_range": 6
  },
- "unseen_fastest": 42
+ "unseen_fastest": 42,
+ "chapter": 1,
+ "skill": "Use a noisemaker to pull a guard off his route"
 }

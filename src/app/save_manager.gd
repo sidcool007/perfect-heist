@@ -17,6 +17,7 @@ var path: String
 var fs
 var data := {}
 var dirty := false
+var last_result := {"ok": true, "stage": "none", "message": ""}   # structured outcome of the latest save(): {ok, stage, message}
 var last_error := {}            # {} when healthy, else {"code", "message"} (player-readable)
 var locked_future := false      # file written by a newer game version: never overwritten
 var load_issues: Array = []     # [{code, path, message}] found while loading (sections dropped, etc.)
@@ -31,7 +32,9 @@ static func fresh() -> Dictionary:
 	return {"version": VERSION, "missions": {}, "drafts": {}, "settings": default_settings()}
 
 static func default_settings() -> Dictionary:
-	return {"ui_scale": 1.0, "speed": 2.0, "sound": true, "music": true, "tutorial": true, "reduce_motion": false}
+	return {"ui_scale": 1.0, "speed": 2.0, "sound": true, "music": true, "tutorial": true, "reduce_motion": false,
+		"volume": 0.8, "vision_cones": true, "guard_paths": false, "tick_labels": false, "high_contrast": false, "marker_labels": false, "haptics": true}
+const BOOL_SETTINGS := ["vision_cones", "guard_paths", "tick_labels", "high_contrast", "marker_labels", "haptics"]
 
 # ---------- pure validation / migration (no I/O) ----------
 static func _is_int(v: Variant) -> bool:
@@ -108,7 +111,15 @@ static func _clean_missions(raw: Variant) -> Dictionary:
 		if not _is_int(e.get("stars", null)) or not _is_int(e.get("best_ticks", null)) or int(e["stars"]) < 0 or int(e["stars"]) > 3 or int(e["best_ticks"]) < 0:
 			issues.append(_issue("E_SAVE_ENTRY_VALUE", p, "Progress entry has out-of-range values and was dropped."))
 			continue
-		out[id] = {"stars": int(e["stars"]), "best_ticks": int(e["best_ticks"])}
+		var ch := []
+		var rawc: Variant = e.get("challenges", [])
+		if rawc is Array:
+			for c in rawc:
+				if c is String and not ch.has(c):
+					ch.append(c)
+		elif e.has("challenges"):
+			issues.append(_issue("E_SAVE_ENTRY_VALUE", p + ".challenges", "Completed-challenge list was invalid and was reset."))
+		out[id] = {"stars": int(e["stars"]), "best_ticks": int(e["best_ticks"]), "challenges": ch}
 	return {"value": out, "issues": issues}
 
 static func _clean_drafts(raw: Variant) -> Dictionary:
@@ -172,6 +183,19 @@ static func _clean_settings(raw: Variant) -> Dictionary:
 			out["tutorial"] = tu
 		else:
 			issues.append(_issue("E_SAVE_SETTING", "settings.tutorial", "Tutorial setting was invalid and was reset."))
+	for key in BOOL_SETTINGS:   # spec A14: vision cones, guard paths, tick labels, contrast, colour-independent markers, haptics
+		var bv: Variant = raw.get(key, null)
+		if bv != null:
+			if bv is bool:
+				out[key] = bv
+			else:
+				issues.append(_issue("E_SAVE_SETTING", "settings." + key, "Setting '%s' was invalid and was reset." % key))
+	var vol: Variant = raw.get("volume", null)
+	if vol != null:
+		if (vol is float or vol is int) and float(vol) >= 0.0 and float(vol) <= 1.0:
+			out["volume"] = float(vol)
+		else:
+			issues.append(_issue("E_SAVE_SETTING", "settings.volume", "Volume was invalid and was reset."))
 	var rm: Variant = raw.get("reduce_motion", null)
 	if rm != null:
 		if rm is bool:
@@ -220,8 +244,11 @@ func _lock_future(info: Dictionary) -> String:
 	return "future_locked"
 
 # ---------- save ----------
+const STAGES := {"E_SAVE_WRITE": "write_temp", "E_SAVE_VERIFY": "verify", "E_SAVE_RENAME": "commit", "E_SAVE_FUTURE_LOCKED": "locked", "E_SAVE_INVALID": "validate"}
+
 func _fail(code: String, msg: String) -> bool:
 	last_error = {"code": code, "message": msg}
+	last_result = {"ok": false, "stage": STAGES.get(code, "unknown"), "message": msg}
 	dirty = true
 	return false
 
@@ -229,8 +256,14 @@ func _fail(code: String, msg: String) -> bool:
 func save() -> bool:
 	if locked_future:
 		last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": "Your save was made by a newer version of the game. Progress will not be saved until you update."}
+		last_result = {"ok": false, "stage": "locked", "message": last_error["message"]}
 		return false
 	var text := JSON.stringify(data, " ")
+	# 0. never write what we could not read back: serialise -> parse -> validate BEFORE touching the disk
+	var parsed: Variant = JSON.parse_string(text)
+	var chk: Dictionary = inspect(parsed) if parsed is Dictionary else {"status": "bad", "issues": []}
+	if chk["status"] != "ok" or not chk["issues"].is_empty():   # any issue means a reload would silently change the data
+		return _fail("E_SAVE_INVALID", "Your progress could not be prepared for saving. Nothing was written; please retry.")
 	var tmp := path + ".tmp"
 	# 1. write the new data beside the primary and verify it byte-for-byte
 	var e: int = fs.write_text(tmp, text)
@@ -267,6 +300,7 @@ func save() -> bool:
 		return _fail("E_SAVE_VERIFY", "Your progress did not save correctly. Please retry.")
 	dirty = false
 	last_error = {}
+	last_result = {"ok": true, "stage": "done", "message": "Progress saved"}
 	return true
 
 func _quarantine(content: Variant) -> void:
@@ -280,12 +314,26 @@ func set_setting(key: String, value: Variant) -> void:
 
 ## Keep the best result per mission; never downgrades.
 func record(mission_id: String, stars: int, ticks: int) -> void:
-	var cur: Dictionary = data["missions"].get(mission_id, {"stars": 0, "best_ticks": 0})
+	var cur: Dictionary = data["missions"].get(mission_id, {"stars": 0, "best_ticks": 0, "challenges": []})
 	cur["stars"] = maxi(int(cur["stars"]), stars)
 	if stars > 0 and (int(cur["best_ticks"]) == 0 or ticks < int(cur["best_ticks"])):
 		cur["best_ticks"] = ticks
 	data["missions"][mission_id] = cur
 	dirty = true
+
+## Optional challenges completed for a mission (independent of stars; never gates progress).
+func challenges_done(mission_id: String) -> Array:
+	return data["missions"].get(mission_id, {}).get("challenges", [])
+
+func record_challenges(mission_id: String, ids: Array) -> void:
+	var cur: Dictionary = data["missions"].get(mission_id, {"stars": 0, "best_ticks": 0, "challenges": []})
+	var have: Array = cur.get("challenges", [])
+	for c in ids:
+		if c is String and not have.has(c):
+			have.append(c)
+			dirty = true
+	cur["challenges"] = have
+	data["missions"][mission_id] = cur
 
 func stars(mission_id: String) -> int:
 	return int(data["missions"].get(mission_id, {}).get("stars", 0))

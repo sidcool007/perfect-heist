@@ -328,5 +328,7 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 36
+ "unseen_fastest": 36,
+ "chapter": 1,
+ "skill": "Read a guard's patrol and time your moves"
 }

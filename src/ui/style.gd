@@ -5,26 +5,28 @@
 extends RefCounted
 const Art = preload("res://src/ui/art.gd")
 
-const INK := Color("0a1020")        # screen background
-const INK_2 := Color("0e1830")      # deeper panels / insets
-const PANEL := Color("121c33")
-const PANEL_2 := Color("1a2847")    # raised controls
-const LINE := Color("2c4270")       # borders, blueprint lines
-const CYAN := Color("4fd8e6")
-const CYAN_DIM := Color("2b7f8c")
-const AMBER := Color("ffb938")
-const AMBER_HI := Color("ffcf6e")
-const AMBER_DK := Color("b87a0a")
-const RED := Color("ff5468")
-const GREEN := Color("3ddc97")
-const TEXT := Color("eaf2ff")
-const TEXT_DIM := Color("9db0cf")
-const PAPER := Color("e9dfc8")      # manila case-file cards
+const INK := Color("06111d")        # BG_BASE: main background
+const INK_2 := Color("08182a")      # deeper inset (map background)
+const PANEL := Color("0b1b2a")      # BG_PANEL: cards and panels
+const PANEL_2 := Color("10263a")    # BG_RAISED: raised controls
+const LINE := Color("29445a")       # BORDER: dividers, card outlines
+const CYAN := Color("27c8f4")       # PLAYER_CYAN: player, planned route, links
+const CYAN_DIM := Color("1d8fae")
+const AMBER := Color("ffd21f")      # ACCENT_YELLOW: primary CTA, target, selection
+const AMBER_HI := Color("ffe067")
+const AMBER_DK := Color("b8960a")
+const RED := Color("ff4d55")        # GUARD_RED: guards, detection, danger
+const BLUE := Color("35a9ff")       # CAMERA_BLUE: cameras and their vision
+const GREEN := Color("48d66b")      # SUCCESS_GREEN: exit, success
+const WARN := Color("ffaa35")       # WARNING_AMBER: suspicion, caution
+const TEXT := Color("f4f7fa")       # TEXT_PRIMARY
+const TEXT_DIM := Color("a9bac8")   # TEXT_SECONDARY
+const PAPER := Color("e9dfc8")      # (legacy) light cards
 const PAPER_INK := Color("1d1a14")
 const PAPER_DIM := Color("5a5240")
 
-const R_CTRL := 10
-const R_PANEL := 16
+const R_CTRL := 10   # buttons 10-12 dp
+const R_PANEL := 14   # cards 12-16 dp
 const GAP := 8
 
 static var _fonts := {}
@@ -56,7 +58,8 @@ static func fade_in(c: CanvasItem) -> void:
 static func font(kind: String) -> Font:
 	if _fonts.has(kind):
 		return _fonts[kind]
-	var path: String = {"display": "res://assets/fonts/BebasNeue-Regular.ttf", "body": "res://assets/fonts/Barlow-Medium.ttf", "bold": "res://assets/fonts/Barlow-SemiBold.ttf"}.get(kind, "")
+	# ONE sans family (Barlow) for everything readable. "display" is now Barlow SemiBold; Bebas Neue survives only as the logo wordmark ("logo").
+	var path: String = {"display": "res://assets/fonts/Barlow-SemiBold.ttf", "body": "res://assets/fonts/Barlow-Medium.ttf", "bold": "res://assets/fonts/Barlow-SemiBold.ttf", "logo": "res://assets/fonts/BebasNeue-Regular.ttf"}.get(kind, "")
 	var f: Font = load(path) if path != "" and ResourceLoader.exists(path) else null
 	_fonts[kind] = f if f != null else ThemeDB.fallback_font
 	return _fonts[kind]
@@ -96,7 +99,7 @@ static func _variation(t: Theme, name: String, states: Dictionary, font_kind: St
 	t.set_color("icon_pressed_color", name, col)
 	t.set_color("icon_focus_color", name, col)
 
-static func build_theme(base_size := 26) -> Theme:
+static func build_theme(base_size := 16) -> Theme:
 	var t := Theme.new()
 	t.default_font = font("body")
 	t.default_font_size = base_size
@@ -105,74 +108,112 @@ static func build_theme(base_size := 26) -> Theme:
 	t.set_color("font_hover_color", "Button", TEXT)
 	t.set_color("font_pressed_color", "Button", TEXT)
 	t.set_color("font_focus_color", "Button", TEXT)
-	t.set_color("font_disabled_color", "Button", Color("8f9bb3"))
+	t.set_color("font_disabled_color", "Button", Color("7f93a6"))
 	t.set_color("font_selected_color", "ItemList", TEXT)
 	t.set_color("default_color", "RichTextLabel", TEXT)
 	t.set_font("bold_font", "RichTextLabel", font("bold"))
 	t.set_font("normal_font", "RichTextLabel", font("body"))
+	t.set_font_size("normal_font_size", "RichTextLabel", base_size)
 	t.set_font("bold_font", "Label", font("bold"))
-	# default Button = secondary: raised slate key with a blueprint-blue edge
+	var none := Color(0, 0, 0, 0)
+	# default Button = secondary: raised navy fill, thin blue-grey border, light text
 	var sec := {
-		"normal": _box(PANEL_2, R_CTRL, LINE, 2, 5),
-		"hover": _box(Color("22335a"), R_CTRL, CYAN_DIM, 2, 5),
-		"pressed": _box(Color("16223f"), R_CTRL, CYAN, 2, 2, Color(0, 0, 0, 0), 18, 13),
-		"focus": _box(PANEL_2, R_CTRL, CYAN, 2, 5),
-		"disabled": _box(Color("121a2e"), R_CTRL, Color("1d2a47"), 2, 3),
+		"normal": _box(PANEL_2, R_CTRL, LINE, 1, 0, none, 14, 8),
+		"hover": _box(Color("17334d"), R_CTRL, CYAN_DIM, 1, 0, none, 14, 8),
+		"pressed": _box(Color("0c1d2e"), R_CTRL, CYAN, 1, 0, none, 14, 8),
+		"focus": _box(PANEL_2, R_CTRL, CYAN, 2, 0, none, 14, 8),
+		"disabled": _box(Color("0a1824"), R_CTRL, Color("1a2f42"), 1, 0, none, 14, 8),
 	}
-	for s in sec:
-		t.set_stylebox(s, "Button", sec[s])
-		t.set_stylebox(s, "OptionButton", sec[s])
-	# Primary: amber key, dark ink label, display face (the ONE action per screen)
+	for st in sec:
+		t.set_stylebox(st, "Button", sec[st])
+		t.set_stylebox(st, "OptionButton", sec[st])
+	# Primary: yellow fill, dark text (the ONE main action per screen)
 	_variation(t, "Primary", {
-		"normal": _box(AMBER, 14, AMBER_DK, 5, 6),
-		"hover": _box(AMBER_HI, 14, AMBER_DK, 5, 6),
-		"pressed": _box(AMBER_DK, 14, AMBER_DK, 2, 2, Color(0, 0, 0, 0), 22, 14),
-		"focus": _box(AMBER, 14, AMBER_HI, 5, 6),
-		"disabled": _box(Color("5a4a25"), 14, Color("3d3218"), 5, 3),
-	}, "display", 36, INK)
-	# Tool: icon over a short label
+		"normal": _box(AMBER, R_CTRL, AMBER_DK, 3, 3, none, 16, 8),
+		"hover": _box(AMBER_HI, R_CTRL, AMBER_DK, 3, 3, none, 16, 8),
+		"pressed": _box(AMBER_DK, R_CTRL, AMBER_DK, 1, 1, none, 16, 10),
+		"focus": _box(AMBER, R_CTRL, TEXT, 2, 3, none, 16, 8),
+		"disabled": _box(Color("4d4310"), R_CTRL, Color("332d0b"), 3, 2, none, 16, 8),
+	}, "bold", 17, INK)
+	# Tool: action dock button, icon over a 12-13 sp label
 	_variation(t, "Tool", {
-		"normal": _box(PANEL_2, 12, LINE, 2, 4, Color(0, 0, 0, 0), 8, 6),
-		"hover": _box(Color("22335a"), 12, CYAN_DIM, 2, 4, Color(0, 0, 0, 0), 8, 6),
-		"pressed": _box(Color("16223f"), 12, CYAN, 2, 2, Color(0, 0, 0, 0), 8, 8),
-		"focus": _box(PANEL_2, 12, CYAN, 2, 4, Color(0, 0, 0, 0), 8, 6),
-		"disabled": _box(Color("121a2e"), 12, Color("1d2a47"), 2, 2, Color(0, 0, 0, 0), 8, 6),
-	}, "bold", 19, TEXT)
-	# Ghost: text-only (close, back)
+		"normal": _box(PANEL_2, R_CTRL, LINE, 1, 0, none, 4, 4),
+		"hover": _box(Color("17334d"), R_CTRL, CYAN_DIM, 1, 0, none, 4, 4),
+		"pressed": _box(Color("0c1d2e"), R_CTRL, CYAN, 2, 0, none, 4, 4),
+		"focus": _box(PANEL_2, R_CTRL, CYAN, 2, 0, none, 4, 4),
+		"disabled": _box(Color("0a1824"), R_CTRL, Color("1a2f42"), 1, 0, none, 4, 4),
+	}, "bold", 13, TEXT)
+	# ToolOn: the selected tool (e.g. MOVE): yellow fill, dark label
+	_variation(t, "ToolOn", {
+		"normal": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 4, 4),
+		"hover": _box(AMBER_HI, R_CTRL, AMBER, 1, 0, none, 4, 4),
+		"pressed": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 4, 4),
+		"focus": _box(AMBER, R_CTRL, TEXT, 2, 0, none, 4, 4),
+		"disabled": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 4, 4),
+	}, "bold", 13, INK)
+	# Ghost: text-only
 	_variation(t, "Ghost", {
-		"normal": _box(Color(0, 0, 0, 0), R_CTRL, Color(0, 0, 0, 0), 0, 0, Color(0, 0, 0, 0), 12, 8),
-		"hover": _box(Color(1, 1, 1, 0.07), R_CTRL, Color(0, 0, 0, 0), 0, 0, Color(0, 0, 0, 0), 12, 8),
-		"pressed": _box(Color(1, 1, 1, 0.13), R_CTRL, Color(0, 0, 0, 0), 0, 0, Color(0, 0, 0, 0), 12, 8),
-		"focus": _box(Color(0, 0, 0, 0), R_CTRL, CYAN, 2, 0, Color(0, 0, 0, 0), 12, 8),
-		"disabled": _box(Color(0, 0, 0, 0), R_CTRL, Color(0, 0, 0, 0), 0, 0, Color(0, 0, 0, 0), 12, 8),
-	}, "bold", 24, TEXT_DIM, TEXT)
-	# case-file cards: manila paper with a darker lip, like a folder on the desk
+		"normal": _box(none, R_CTRL, none, 0, 0, none, 10, 6),
+		"hover": _box(Color(1, 1, 1, 0.07), R_CTRL, none, 0, 0, none, 10, 6),
+		"pressed": _box(Color(1, 1, 1, 0.13), R_CTRL, none, 0, 0, none, 10, 6),
+		"focus": _box(none, R_CTRL, CYAN, 2, 0, none, 10, 6),
+		"disabled": _box(none, R_CTRL, none, 0, 0, none, 10, 6),
+	}, "bold", 15, TEXT_DIM, TEXT)
+	# Danger: red outline (destructive actions; always confirmed)
+	_variation(t, "Danger", {
+		"normal": _box(Color(1.0, 0.30, 0.33, 0.10), R_CTRL, RED, 2, 0, none, 14, 8),
+		"hover": _box(Color(1.0, 0.30, 0.33, 0.18), R_CTRL, RED, 2, 0, none, 14, 8),
+		"pressed": _box(Color(1.0, 0.30, 0.33, 0.28), R_CTRL, RED, 2, 0, none, 14, 8),
+		"focus": _box(Color(1.0, 0.30, 0.33, 0.10), R_CTRL, TEXT, 2, 0, none, 14, 8),
+		"disabled": _box(none, R_CTRL, Color("5a2a30"), 1, 0, none, 14, 8),
+	}, "bold", 16, Color("ff8a90"))
+	# Tabs: selected = yellow fill + dark text; unselected = dark fill + light text
+	_variation(t, "Tab", {
+		"normal": _box(PANEL, R_CTRL, LINE, 1, 0, none, 10, 6),
+		"hover": _box(PANEL_2, R_CTRL, CYAN_DIM, 1, 0, none, 10, 6),
+		"pressed": _box(PANEL_2, R_CTRL, CYAN, 1, 0, none, 10, 6),
+		"focus": _box(PANEL, R_CTRL, CYAN, 2, 0, none, 10, 6),
+		"disabled": _box(PANEL, R_CTRL, LINE, 1, 0, none, 10, 6),
+	}, "bold", 15, TEXT)
+	_variation(t, "TabOn", {
+		"normal": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 10, 6),
+		"hover": _box(AMBER_HI, R_CTRL, AMBER, 1, 0, none, 10, 6),
+		"pressed": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 10, 6),
+		"focus": _box(AMBER, R_CTRL, TEXT, 2, 0, none, 10, 6),
+		"disabled": _box(AMBER, R_CTRL, AMBER, 1, 0, none, 10, 6),
+	}, "bold", 15, INK)
+	# Cards (chapters, missions, events): dark panel with an outline; CardSel adds the yellow selection outline
 	_variation(t, "Card", {
-		"normal": _box(PAPER, 14, Color("b9ad8e"), 2, 7, Color(0, 0, 0, 0), 14, 12),
-		"hover": _box(Color("f3ead4"), 14, Color("b9ad8e"), 2, 7, Color(0, 0, 0, 0), 14, 12),
-		"pressed": _box(Color("dccfae"), 14, Color("b9ad8e"), 2, 2, Color(0, 0, 0, 0), 14, 17),
-		"focus": _box(PAPER, 14, CYAN, 4, 7, Color(0, 0, 0, 0), 14, 12),
-		"disabled": _box(Color("101a30"), 14, Color("1f2f55"), 2, 4, Color(0, 0, 0, 0), 14, 12),
-	}, "body", 20, PAPER_INK)
+		"normal": _box(PANEL, R_PANEL, LINE, 1, 0, none, 10, 10),
+		"hover": _box(Color("0f2336"), R_PANEL, CYAN_DIM, 1, 0, none, 10, 10),
+		"pressed": _box(Color("0a1725"), R_PANEL, CYAN, 1, 0, none, 10, 10),
+		"focus": _box(PANEL, R_PANEL, CYAN, 2, 0, none, 10, 10),
+		"disabled": _box(Color("081420"), R_PANEL, Color("15283a"), 1, 0, none, 10, 10),
+	}, "body", 15, TEXT)
+	_variation(t, "CardSel", {
+		"normal": _box(PANEL, R_PANEL, AMBER, 2, 0, none, 10, 10),
+		"hover": _box(Color("0f2336"), R_PANEL, AMBER, 2, 0, none, 10, 10),
+		"pressed": _box(Color("0a1725"), R_PANEL, AMBER, 2, 0, none, 10, 10),
+		"focus": _box(PANEL, R_PANEL, AMBER, 2, 0, none, 10, 10),
+		"disabled": _box(Color("081420"), R_PANEL, AMBER, 2, 0, none, 10, 10),
+	}, "body", 15, TEXT)
 	# panels
-	var panel := _box(PANEL, R_PANEL, LINE, 2, 0, Color(0, 0, 0, 0), 20, 18)
-	t.set_stylebox("panel", "PanelContainer", panel)
-	t.set_stylebox("panel", "ItemList", _box(INK_2, R_CTRL, LINE, 2, 0, Color(0, 0, 0, 0), 10, 8))
-	t.set_stylebox("selected", "ItemList", _box(Color("1f3b63"), 8, CYAN_DIM, 2, 0, Color(0, 0, 0, 0), 8, 6))
-	t.set_stylebox("selected_focus", "ItemList", _box(Color("1f3b63"), 8, CYAN, 2, 0, Color(0, 0, 0, 0), 8, 6))
-	# timeline slider: filled track + amber thumb with a dark ring
-	var track := _box(Color("18264a"), 8, LINE, 2, 0, Color(0, 0, 0, 0), 0, 6)
-	t.set_stylebox("slider", "HSlider", track)
-	var fill := _box(CYAN_DIM, 8, CYAN, 2, 0, Color(0, 0, 0, 0), 0, 6)
+	t.set_stylebox("panel", "PanelContainer", _box(PANEL, R_PANEL, LINE, 1, 0, none, 14, 12))
+	t.set_stylebox("panel", "ItemList", _box(INK_2, R_CTRL, LINE, 1, 0, none, 8, 6))
+	t.set_stylebox("selected", "ItemList", _box(Color("12304a"), 8, CYAN_DIM, 1, 0, none, 8, 6))
+	t.set_stylebox("selected_focus", "ItemList", _box(Color("12304a"), 8, CYAN, 1, 0, none, 8, 6))
+	# timeline slider: filled track + yellow thumb with a dark ring (thumb 32 px: a comfortable touch target)
+	t.set_stylebox("slider", "HSlider", _box(Color("10263a"), 6, LINE, 1, 0, none, 0, 4))
+	var fill := _box(CYAN_DIM, 6, CYAN, 1, 0, none, 0, 4)
 	t.set_stylebox("grabber_area", "HSlider", fill)
 	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	var thumb := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="28" fill="#ffb938" stroke="#0a1020" stroke-width="6"/><circle cx="32" cy="32" r="10" fill="#0a1020" fill-opacity="0.35"/></svg>', 60)
+	var thumb := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="28" fill="#ffd21f" stroke="#06111d" stroke-width="6"/><circle cx="32" cy="32" r="9" fill="#06111d" fill-opacity="0.35"/></svg>', 32)
 	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		t.set_icon(n, "HSlider", thumb)
-	# toggles: rounded square with a check
-	var off := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="5" y="5" width="54" height="54" rx="14" fill="#0e1830" stroke="#2c4270" stroke-width="5"/></svg>', 44)
-	var on := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="5" y="5" width="54" height="54" rx="14" fill="#4fd8e6" stroke="#4fd8e6" stroke-width="5"/><path d="M18 33l10 10 19-21" fill="none" stroke="#0a1020" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>', 44)
+	# toggles
+	var off := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="5" y="5" width="54" height="54" rx="14" fill="#08182a" stroke="#29445a" stroke-width="5"/></svg>', 28)
+	var on := Art._raster('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect x="5" y="5" width="54" height="54" rx="14" fill="#ffd21f" stroke="#ffd21f" stroke-width="5"/><path d="M18 33l10 10 19-21" fill="none" stroke="#06111d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>', 28)
 	t.set_icon("unchecked", "CheckBox", off)
 	t.set_icon("checked", "CheckBox", on)
-	t.set_constant("h_separation", "CheckBox", 16)
+	t.set_constant("h_separation", "CheckBox", 12)
 	return t

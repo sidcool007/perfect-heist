@@ -944,5 +944,7 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 67
+ "unseen_fastest": 67,
+ "chapter": 3,
+ "skill": "Juggle two cameras and two guards"
 }

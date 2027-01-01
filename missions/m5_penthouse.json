@@ -647,5 +647,7 @@
   "suspicion_threshold": 3,
   "throw_range": 6
  },
- "unseen_fastest": 49
+ "unseen_fastest": 49,
+ "chapter": 2,
+ "skill": "Two guards: the noisemaker opens the only window"
 }

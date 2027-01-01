@@ -8,7 +8,8 @@ const MAX_W := 60
 const MAX_H := 40
 
 const TOP_KEYS := ["id", "name", "briefing", "hint", "learning_outcome", "difficulty", "map", "guards", "cameras", "rules", "equipment",
-	"intel", "par_ticks", "unseen_fastest", "reference_solutions", "known_failures", "alt_bans"]
+	"intel", "par_ticks", "unseen_fastest", "reference_solutions", "known_failures", "alt_bans", "chapter", "skill", "challenges"]
+const CHALLENGE_TYPES := ["no_camera_disabled", "no_noisemaker", "max_actions", "no_waiting", "avoid_cells"]
 const RULE_KEYS := {"suspicion_threshold": [1, 10], "close_range": [0, 10], "max_ticks": [10, 1000], "acquire_ticks": [1, 10],
 	"noise_radius": [0, 30], "throw_range": [0, 30]}
 const DIRS4 := [[0, -1], [1, 0], [0, 1], [-1, 0]]
@@ -65,6 +66,36 @@ static func _need_str(d: Dictionary, key: String, path: String, errs: Array, req
 	if not (d[key] is String) or (required and d[key] == "") or d[key].length() > max_len:
 		errs.append(_e("E_FIELD_TYPE", p, "'%s' must be a non-empty text value." % key))
 
+## Optional mastery challenges: [{id, name, description, type, param?}]. They never affect stars or campaign progress.
+static func _validate_challenges(v: Variant, errs: Array) -> void:
+	if not (v is Array):
+		errs.append(_e("E_FIELD_TYPE", "challenges", "'challenges' must be a list."))
+		return
+	var seen := {}
+	for i in v.size():
+		var c: Variant = v[i]
+		var p := "challenges[%d]" % i
+		if not (c is Dictionary):
+			errs.append(_e("E_FIELD_TYPE", p, "A challenge must be an object."))
+			continue
+		_check_keys(c, ["id", "name", "description", "type", "param"], p, errs)
+		if not (c.get("id") is String) or c["id"] == "" or seen.has(c["id"]):
+			errs.append(_e("E_CHALLENGE_ID", p + ".id", "Each challenge needs a unique non-empty 'id'."))
+		else:
+			seen[c["id"]] = true
+		for k in ["name", "description"]:
+			if not (c.get(k) is String) or c[k] == "":
+				errs.append(_e("E_FIELD_MISSING", p + "." + k, "Challenge '%s' is required." % k))
+		if not (c.get("type") is String) or not CHALLENGE_TYPES.has(c["type"]):
+			errs.append(_e("E_CHALLENGE_TYPE", p + ".type", "Unknown challenge type (allowed: %s)." % ", ".join(CHALLENGE_TYPES)))
+		elif c["type"] == "max_actions" and (not _is_intlike(c.get("param")) or int(c["param"]) < 1):
+			errs.append(_e("E_CHALLENGE_PARAM", p + ".param", "'max_actions' needs a whole-number 'param' of at least 1."))
+		elif c["type"] == "avoid_cells" and (not (c.get("param") is Array) or c["param"].is_empty()):
+			errs.append(_e("E_CHALLENGE_PARAM", p + ".param", "'avoid_cells' needs a non-empty list of [x, y] cells."))
+
+static func _is_intlike(v: Variant) -> bool:
+	return (v is int) or (v is float and v == floorf(v))
+
 static func validate(d: Variant) -> Array:
 	var errs: Array = []
 	if not (d is Dictionary):
@@ -82,6 +113,12 @@ static func validate(d: Variant) -> Array:
 		_need_str(d, k, "", errs, k == "name" or k == "briefing")
 	if d.has("difficulty"):
 		_need_int(d, "difficulty", 1, 5, "", errs)
+	if d.has("chapter"):
+		_need_int(d, "chapter", 1, 3, "", errs)
+	if d.has("skill"):
+		_need_str(d, "skill", "", errs, false)
+	if d.has("challenges"):
+		_validate_challenges(d["challenges"], errs)
 	# --- map
 	var grid: Variant = _validate_map(d, errs)
 	var ids := {}

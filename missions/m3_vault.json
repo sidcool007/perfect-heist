@@ -814,5 +814,7 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 51
+ "unseen_fastest": 51,
+ "chapter": 2,
+ "skill": "Combine a camera, two guards and a keycard"
 }

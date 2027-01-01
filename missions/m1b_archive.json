@@ -402,5 +402,7 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 39
+ "unseen_fastest": 39,
+ "chapter": 1,
+ "skill": "Fetch a keycard to open a locked door"
 }

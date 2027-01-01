@@ -20,20 +20,20 @@ var threshold := 3
 var cell_px := 32.0
 var origin := Vector2.ZERO
 
-const C_FLOOR := Color("0f1a33")
-const C_WALL := Color("060a15")
+const C_FLOOR := Color("08182a")
+const C_WALL := Color("2e4a61")
 const C_GRID := Color(0.17, 0.26, 0.44, 0.55)
-const C_FLOOR_B := Color("12203c")      # second checker tone: gives the floor a subtle tile rhythm
-const C_WALL_FACE := Color("0d1730")    # the lit front face of a wall, drawn when floor lies south of it (depth)
-const C_WALL_LIP := Color("27406e")
+const C_FLOOR_B := Color("0a1d31")      # second checker tone: gives the floor a subtle tile rhythm
+const C_WALL_FACE := Color("1f3447")    # the lit front face of a wall, drawn when floor lies south of it (depth)
+const C_WALL_LIP := Color("5a7a94")
 const C_SHADOW := Color(0, 0, 0, 0.38)
-const C_VISION := Color(1.0, 0.76, 0.2, 0.28)
-const C_CAMVIS := Color(1.0, 0.35, 0.35, 0.30)
-const C_GUARD := Color("ffb347")
-const C_CAM := Color("ff6b6b")
-const C_PLAYER := Color("5ad1ff")
-const C_PLAN := Color("5ad1ff")
-const C_TEXT := Color("e8eaf0")
+const C_VISION := Color(1.0, 0.30, 0.33, 0.30)
+const C_CAMVIS := Color(0.21, 0.66, 1.0, 0.30)
+const C_GUARD := Color("ff4d55")
+const C_CAM := Color("35a9ff")
+const C_PLAYER := Color("27c8f4")
+const C_PLAN := Color("27c8f4")
+const C_TEXT := Color("f4f7fa")
 
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 3.0
@@ -45,6 +45,11 @@ var alert_cells: Array = []      # cells to ring in red at a detection/contact m
 var preview_path: Array = []       # cells a tap would walk (drawn while the finger is down)
 var preview_blocked := false      # true if the tap would be refused
 var danger_cell := Vector2i(-1, -1)   # where the plan so far would get the player caught (planning-phase projection)
+var show_cones := true            # settings: vision cones
+var show_guard_paths := false     # settings: patrol routes of KNOWN guards
+var show_tick_labels := false     # settings: step numbers along the planned route
+var high_contrast := false        # settings: stronger outlines and cones
+var marker_labels := false        # settings: letters (G1, C1) on guards and cameras, not only colour
 var animate := false             # idle motion (gem glint, exit glow); off under Reduce motion and in tests
 var anim_t := 0.0
 var _redraw_acc := 0.0
@@ -72,14 +77,47 @@ func reset_view() -> void:
 	_pressing = false
 	queue_redraw()
 
+## Display transposition: a wide map on a tall (portrait) board is shown turned 90 degrees when that gives clearly larger cells.
+## Purely a DISPLAY mapping (x,y swapped when drawing and tapping); the simulation and its coordinates are untouched.
+var allow_transpose := false
+var transposed := false
+
+func _decide_transpose() -> void:
+	if mission == null or not allow_transpose:
+		transposed = false
+		return
+	var g = mission.grid
+	var normal := floorf(minf(size.x / g.width, size.y / g.height))
+	var alt := floorf(minf(size.x / g.height, size.y / g.width))
+	transposed = alt >= normal and size.y > size.x   # portrait board: turn a wide map when that is at least as large
+
+## Map size in SCREEN cells (width, height), after any transposition.
+func _dims() -> Vector2:
+	var g = mission.grid
+	return Vector2(g.height, g.width) if transposed else Vector2(g.width, g.height)
+
+func _tr(c: Vector2i) -> Vector2i:   # grid cell -> screen cell
+	return Vector2i(c.y, c.x) if transposed else c
+
+func _sdir(d: Vector2i) -> Vector2i:   # a direction on screen -> the matching grid direction (the swap is its own inverse)
+	return Vector2i(d.y, d.x) if transposed else d
+
+func _sv(v: Vector2) -> Vector2:   # a grid vector (e.g. a facing) -> screen vector
+	return Vector2(v.y, v.x) if transposed else v
+
+## Is the neighbour of grid cell `c` in SCREEN direction `d` inside the map and not a wall?
+func _open_toward(c: Vector2i, d: Vector2i) -> bool:
+	var n: Vector2i = c + _sdir(d)
+	return mission.grid.in_bounds(n) and mission.grid.tile(n) != "#"
+
 ## Base cell size at zoom 1 (map fits the control).
 func base_cell_px() -> float:
-	var g = mission.grid
-	return maxf(1.0, floorf(minf(size.x / g.width, size.y / g.height)))
+	_decide_transpose()
+	var d := _dims()
+	return maxf(1.0, floorf(minf(size.x / d.x, size.y / d.y)))
 
 func _clamp_pan() -> void:
-	var g = mission.grid
-	var map_size := Vector2(g.width, g.height) * base_cell_px() * zoom
+	var map_size := _dims() * base_cell_px() * zoom
 	for axis in 2:
 		if map_size[axis] <= size[axis]:
 			pan[axis] = 0.0   # the map fits on this axis: keep it centred
@@ -90,17 +128,17 @@ func _clamp_pan() -> void:
 func _layout() -> void:
 	if mission == null:
 		return
-	var g = mission.grid
 	clip_contents = true
 	_clamp_pan()
 	cell_px = base_cell_px() * zoom
-	origin = Vector2((size.x - cell_px * g.width) / 2.0, (size.y - cell_px * g.height) / 2.0) + pan
+	var d := _dims()
+	origin = Vector2((size.x - cell_px * d.x) / 2.0, (size.y - cell_px * d.y) / 2.0) + pan
 
 ## Screen position -> map cell (may be out of bounds).
 func cell_at(pos: Vector2) -> Vector2i:
 	_layout()
 	var p: Vector2 = (pos - origin) / cell_px
-	return Vector2i(floori(p.x), floori(p.y))
+	return _tr(Vector2i(floori(p.x), floori(p.y)))   # the swap is its own inverse
 
 ## Zoom by `factor` keeping the map point under `anchor` (screen position) fixed.
 func zoom_at(anchor: Vector2, factor: float) -> void:
@@ -110,8 +148,8 @@ func zoom_at(anchor: Vector2, factor: float) -> void:
 	var before: Vector2 = (anchor - origin) / cell_px   # map coordinates (in cells) under the anchor
 	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
 	cell_px = base_cell_px() * zoom
-	var g = mission.grid
-	var centred := Vector2((size.x - cell_px * g.width) / 2.0, (size.y - cell_px * g.height) / 2.0)
+	var d := _dims()
+	var centred := Vector2((size.x - cell_px * d.x) / 2.0, (size.y - cell_px * d.y) / 2.0)
 	pan = anchor - before * cell_px - centred
 	_clamp_pan()
 	queue_redraw()
@@ -191,7 +229,7 @@ func _gui_input(event: InputEvent) -> void:
 			pan_by(event.relative)   # only has an effect while zoomed in; the map is clamped otherwise
 
 func _rect(c: Vector2i) -> Rect2:
-	return Rect2(origin + Vector2(c) * cell_px, Vector2(cell_px, cell_px))
+	return Rect2(origin + Vector2(_tr(c)) * cell_px, Vector2(cell_px, cell_px))
 
 ## Screen centre of an actor: gliding between its previous and current cell while blend < 1.
 func actor_center(id: String, cell: Vector2i, is_player := false) -> Vector2:
@@ -221,10 +259,12 @@ func facing_of(id: String, cur: Vector2i) -> Vector2:
 	return f
 
 func _center(c: Vector2i) -> Vector2:
-	return origin + (Vector2(c) + Vector2(0.5, 0.5)) * cell_px
+	return origin + (Vector2(_tr(c)) + Vector2(0.5, 0.5)) * cell_px
 
 ## Centre-aligned caption for a tile. `small` captions sit at the bottom of the cell, under a sprite (text stays as a non-colour cue).
 func _label(c: Vector2i, txt: String, col := C_TEXT, small := false) -> void:
+	if small and cell_px < 26.0:
+		return   # captions under sprites would be below the 12 sp floor on small cells: the legend carries the meaning instead
 	var f := Style.font("bold")
 	var fs := int(cell_px * (0.24 if small else 0.55))
 	var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -260,7 +300,7 @@ func _draw() -> void:
 			var t: String = g.tile(c)
 			if t == "#":
 				draw_rect(r, C_WALL)
-				if g.in_bounds(c + Vector2i(0, 1)) and g.tile(c + Vector2i(0, 1)) != "#":   # wall front face + highlight lip (depth)
+				if _open_toward(c, Vector2i(0, 1)):   # wall front face + highlight lip (depth): floor lies SOUTH of it on screen
 					var face := Rect2(r.position + Vector2(0, r.size.y * 0.66), Vector2(r.size.x, r.size.y * 0.34))
 					draw_rect(face, C_WALL_FACE)
 					draw_rect(Rect2(face.position, Vector2(face.size.x, maxf(1.5, cell_px * 0.05))), C_WALL_LIP)
@@ -275,21 +315,24 @@ func _draw() -> void:
 			if g.tile(c) != "#":
 				continue
 			var r := _rect(c)
-			if x + 1 < g.width and g.tile(c + Vector2i(1, 0)) != "#":
+			if _open_toward(c, Vector2i(1, 0)):
 				draw_line(r.position + Vector2(r.size.x, 0), r.end, edge_col, 2.0)
-			if x > 0 and g.tile(c + Vector2i(-1, 0)) != "#":
+			if _open_toward(c, Vector2i(-1, 0)):
 				draw_line(r.position, r.position + Vector2(0, r.size.y), edge_col, 2.0)
-			if y > 0 and g.tile(c + Vector2i(0, -1)) != "#":
+			if _open_toward(c, Vector2i(0, -1)):
 				draw_line(r.position, r.position + Vector2(r.size.x, 0), edge_col, 2.0)
-			if y + 1 < g.height and g.tile(c + Vector2i(0, 1)) != "#":
+			if _open_toward(c, Vector2i(0, 1)):
 				draw_line(r.position + Vector2(0, r.size.y), r.end, edge_col, 2.0)
 	# vision overlays (under icons). Hatch lines make coverage readable without relying on colour alone.
-	for gd in view.get("guards", []):
-		if gd.get("known", true):
-			_draw_vision(gd, _range_of(gd["id"]), C_VISION)
-	for cd in view.get("cameras", []):
-		if not cd["disabled"] and cd.get("known", true):
-			_draw_vision(cd, _range_of(cd["id"]), C_CAMVIS)
+	if show_cones:
+		for gd in view.get("guards", []):
+			if gd.get("known", true):
+				_draw_vision(gd, _range_of(gd["id"]), C_VISION)
+		for cd in view.get("cameras", []):
+			if not cd["disabled"] and cd.get("known", true):
+				_draw_vision(cd, _range_of(cd["id"]), C_CAMVIS)
+	if show_guard_paths:
+		_draw_patrols()
 	# special tiles
 	var pulse := 1.0 + (0.07 * sin(anim_t * 3.2) if animate else 0.0)
 	for y in g.height:
@@ -313,10 +356,10 @@ func _draw() -> void:
 					_spr("key", ctr, cell_px * 0.78)
 					_label(c, "KEY", Color("d9c2ff"), true)
 				"D":
-					var horizontal: bool = g.tile(c + Vector2i(-1, 0)) == "#" and g.tile(c + Vector2i(1, 0)) == "#"
+					var horizontal: bool = not _open_toward(c, Vector2i(-1, 0)) and not _open_toward(c, Vector2i(1, 0))
 					_spr("door", ctr, cell_px * 0.98, PI / 2.0 if horizontal else 0.0)
 				"L":
-					var hz: bool = g.tile(c + Vector2i(-1, 0)) == "#" and g.tile(c + Vector2i(1, 0)) == "#"
+					var hz: bool = not _open_toward(c, Vector2i(-1, 0)) and not _open_toward(c, Vector2i(1, 0))
 					_spr("locked", ctr, cell_px * 0.98, PI / 2.0 if hz else 0.0)
 					_label(c, "L", C_TEXT, true)
 	for cd in mission.data.get("cameras", []):
@@ -328,10 +371,16 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for c in plan_cells:
 			pts.append(_center(c))
-		draw_polyline(pts, Color(C_PLAN.r, C_PLAN.g, C_PLAN.b, 0.22), 9.0)
-		draw_polyline(pts, C_PLAN, 3.0)
+		_draw_route(pts)
 		for n in plan_nodes:
 			draw_circle(_center(n), cell_px * 0.13, C_PLAN)
+		if show_tick_labels and cell_px >= 16.0:
+			var f := Style.font("bold")
+			for i in range(1, plan_cells.size()):
+				if i % 4 == 0 or i == plan_cells.size() - 1:
+					var at := _center(plan_cells[i]) + Vector2(cell_px * 0.12, -cell_px * 0.12)
+					draw_string(f, at + Vector2(1, 1), str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(cell_px * 0.36)), Color(0, 0, 0, 0.8))
+					draw_string(f, at, str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(cell_px * 0.36)), Color("e8fbff"))
 		draw_arc(pts[pts.size() - 1], cell_px * 0.22, 0, TAU, 20, C_PLAN, 2.0)
 	# cameras
 	for cd in view.get("cameras", []):
@@ -343,20 +392,24 @@ func _draw() -> void:
 			continue
 		_spr("camera_off" if cd["disabled"] else "camera", cpos, cell_px * 0.92)
 		if not cd["disabled"]:
-			var cf := Vector2(cd["facing"])
+			var cf := _sv(Vector2(cd["facing"]))
 			draw_line(cpos, cpos + cf * cell_px * 0.62, Color.WHITE, 3.0)
 			var side := Vector2(-cf.y, cf.x)
 			draw_colored_polygon(PackedVector2Array([cpos + cf * cell_px * 0.85, cpos + cf * cell_px * 0.55 + side * cell_px * 0.16, cpos + cf * cell_px * 0.55 - side * cell_px * 0.16]), Color.WHITE)
 		_label(cc, "C", Color.BLACK if cd["disabled"] else Color.WHITE, true)
 		_draw_meter(cc, cd["suspicion"])
+		if marker_labels:
+			_marker(cc, "C" + str(cd["id"]).trim_prefix("c"), Color("d6ecff"))
 	# guards
 	for gd in view.get("guards", []):
 		if not gd.get("known", true):   # unknown: marker only, no facing, no patrol, no vision (spend intel to learn it)
 			draw_arc(_center(gd["pos"]), cell_px * 0.34, 0, TAU, 20, C_GUARD, 2.0)
 			_label(gd["pos"], "?", C_GUARD)
 			continue
-		_draw_actor(actor_center(gd["id"], gd["pos"]), facing_of(gd["id"], gd["facing"]), C_GUARD, true)
+		_draw_actor(actor_center(gd["id"], gd["pos"]), _sv(facing_of(gd["id"], gd["facing"])), C_GUARD, true)
 		_draw_meter(gd["pos"], gd["suspicion"])
+		if marker_labels:
+			_marker(gd["pos"], "G" + str(gd["id"]).trim_prefix("g"), Color("ffd6d8"))
 		var st: String = gd.get("state", "PATROL")
 		if st != "PATROL":   # glyph as well as colour: ! = staring at you, ? = going to look
 			var f := Style.font("display")
@@ -367,6 +420,27 @@ func _draw() -> void:
 	if show_player and view.has("player"):
 		_draw_actor(actor_center("", view["player"], true), Vector2.ZERO, C_PLAYER, false)
 	_draw_overlays()
+
+## The planned route: a dashed cyan line with a directional arrowhead every few cells.
+func _draw_route(pts: PackedVector2Array) -> void:
+	var w := maxf(2.0, cell_px * 0.1)
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var d := pts[i + 1] - a
+		var len := d.length()
+		if len < 0.5:
+			continue
+		var dir := d / len
+		var t := 0.0
+		while t < len:
+			var e := minf(t + cell_px * 0.36, len)
+			draw_line(a + dir * t, a + dir * e, C_PLAN, w)
+			t += cell_px * 0.56
+		if i % 3 == 1 or i == pts.size() - 2:   # arrowheads show the direction of travel
+			var m := a + dir * len * 0.5
+			var side := Vector2(-dir.y, dir.x)
+			var hs := maxf(3.5, cell_px * 0.2)
+			draw_colored_polygon(PackedVector2Array([m + dir * hs, m - dir * hs * 0.6 + side * hs * 0.7, m - dir * hs * 0.6 - side * hs * 0.7]), C_PLAN)
 
 func _draw_overlays() -> void:
 	if preview_path.size() > 0 or (preview_blocked and press_cell != Vector2i(-1, -1)):
@@ -414,18 +488,53 @@ func _draw_vision(w: Dictionary, rng: int, col: Color) -> void:
 		var r := _rect(c)
 		var d := maxi(absi(c.x - w["pos"].x), absi(c.y - w["pos"].y))   # coverage is strongest near the watcher and fades with range
 		var k := 1.3 - 0.65 * float(d) / maxf(float(rng), 1.0)
-		draw_rect(r, Color(col.r, col.g, col.b, clampf(col.a * k, 0.08, 0.6)))
+		draw_rect(r, Color(col.r, col.g, col.b, clampf(col.a * k + (0.18 if high_contrast else 0.0), 0.08, 0.75)))
 		# diagonal hatch so coverage is visible without colour
 		draw_line(r.position + Vector2(0, r.size.y), r.position + Vector2(r.size.x, 0), Color(1, 1, 1, 0.18), 1.0)
 		var ec := Color(col.r, col.g, col.b, 0.95)   # crisp spotlight boundary
-		if not set.has(c + Vector2i(1, 0)):
-			draw_line(r.position + Vector2(r.size.x, 0), r.end, ec, 2.0)
-		if not set.has(c + Vector2i(-1, 0)):
-			draw_line(r.position, r.position + Vector2(0, r.size.y), ec, 2.0)
-		if not set.has(c + Vector2i(0, -1)):
-			draw_line(r.position, r.position + Vector2(r.size.x, 0), ec, 2.0)
-		if not set.has(c + Vector2i(0, 1)):
-			draw_line(r.position + Vector2(0, r.size.y), r.end, ec, 2.0)
+		var ew := 3.5 if high_contrast else 2.0
+		if not set.has(c + _sdir(Vector2i(1, 0))):
+			draw_line(r.position + Vector2(r.size.x, 0), r.end, ec, ew)
+		if not set.has(c + _sdir(Vector2i(-1, 0))):
+			draw_line(r.position, r.position + Vector2(0, r.size.y), ec, ew)
+		if not set.has(c + _sdir(Vector2i(0, -1))):
+			draw_line(r.position, r.position + Vector2(r.size.x, 0), ec, ew)
+		if not set.has(c + _sdir(Vector2i(0, 1))):
+			draw_line(r.position + Vector2(0, r.size.y), r.end, ec, ew)
+
+## Patrol loops of guards the player already knows about (never reveals unknown guards).
+func _draw_patrols() -> void:
+	var known := {}
+	for gd in view.get("guards", []):
+		if gd.get("known", true):
+			known[str(gd["id"])] = true
+	for gd in mission.data.get("guards", []):
+		if not known.has(str(gd["id"])):
+			continue
+		var pts := PackedVector2Array()
+		for p in gd["patrol"]:
+			pts.append(_center(Vector2i(int(p[0]), int(p[1]))))
+		if pts.size() >= 2:
+			pts.append(pts[0])
+			for i in range(pts.size() - 1):
+				var d := pts[i + 1] - pts[i]
+				var len := d.length()
+				if len < 1.0:
+					continue
+				var dir := d / len
+				var t := 0.0
+				while t < len:
+					draw_line(pts[i] + dir * t, pts[i] + dir * minf(t + cell_px * 0.22, len), Color(C_GUARD.r, C_GUARD.g, C_GUARD.b, 0.8), 2.0)
+					t += cell_px * 0.44
+
+## Letter badge next to a watcher (colour-independent marker setting).
+func _marker(c: Vector2i, txt: String, col: Color) -> void:
+	var f := Style.font("bold")
+	var fs := maxi(10, int(cell_px * 0.34))
+	var at := _center(c) + Vector2(cell_px * 0.18, cell_px * 0.62)
+	var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	draw_rect(Rect2(at - Vector2(2, sz.y * 0.85), sz + Vector2(4, 2)), Color(0.02, 0.07, 0.11, 0.85))
+	draw_string(f, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 func _draw_shadow(ctr: Vector2, r: float) -> void:
 	var pts := PackedVector2Array()

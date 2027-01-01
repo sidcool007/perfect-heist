@@ -233,6 +233,22 @@ func _independent_sections() -> void:
 	var rm := SaveManager.inspect({"version": 2, "missions": {}, "settings": {"reduce_motion": "yes", "sound": false}})
 	t.check(rm["data"]["settings"]["reduce_motion"] == false and rm["data"]["settings"]["sound"] == false and rm["issues"].any(func(i): return i["path"] == "settings.reduce_motion"), "invalid reduce_motion is reset with an issue; valid siblings kept")
 	t.check(SaveManager.inspect({"version": 2, "missions": {}, "settings": {"tutorial": "x"}})["issues"].any(func(i): return i["path"] == "settings.tutorial"), "invalid tutorial flag is reset with an issue")
+	# --- spec 1.1: structured save result {ok, stage, message}; invalid in-memory data is refused BEFORE any write
+	var sr_fs = FaultyFS.new()
+	var srm := SaveManager.new("user://sr_test.json", sr_fs)
+	srm.load_data()
+	t.check(srm.save() and srm.last_result["ok"] == true and srm.last_result["stage"] == "done", "a successful save reports {ok:true, stage:done}")
+	srm.data["settings"]["speed"] = "garbage"   # corrupt the in-memory object
+	var ops_before: int = sr_fs.log.size()
+	var ok_bad := srm.save()
+	t.check(not ok_bad and srm.last_result["ok"] == false and srm.last_result["stage"] == "validate" and srm.last_result["message"] != "", "an invalid save object is rejected at stage 'validate' (%s)" % [srm.last_result])
+	var new_writes := 0
+	for i in range(ops_before, sr_fs.log.size()):
+		if str(sr_fs.log[i]).begins_with("write"):
+			new_writes += 1
+	t.check(new_writes == 0, "...and nothing was written to disk (%d write operations)" % new_writes)
+	for suf in ["", ".bak", ".tmp", ".corrupt"]:
+		DirAccess.remove_absolute("user://sr_test.json" + suf)
 	var mu := SaveManager.inspect({"version": 2, "missions": {}, "settings": {"music": 3, "sound": true}})
 	t.check(mu["data"]["settings"]["music"] == true and mu["issues"].any(func(i): return i["path"] == "settings.music"), "invalid music setting is reset to on with an issue")
 	t.check(SaveManager.inspect({"version": 2, "missions": {}, "settings": {"music": false}})["data"]["settings"]["music"] == false, "music=false round-trips")

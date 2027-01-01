@@ -13,6 +13,7 @@ var mission
 var actions: Array = []
 var intel_left := 0
 var revealed := {}   # item id -> true
+var redo_stack: Array = []   # actions removed by undo(), newest last; any new edit clears it
 
 
 func _init(m) -> void:
@@ -27,6 +28,7 @@ func try_append(action: Dictionary) -> String:
 	if not errs.is_empty():
 		return errs[0]["message"]
 	actions.append(action)
+	redo_stack.clear()   # a new edit forks history: the undone future is gone
 	return ""
 
 func try_move_to(cell: Vector2i) -> String:
@@ -44,10 +46,68 @@ func preview_move(cell: Vector2i) -> Dictionary:
 
 func undo() -> void:
 	if not actions.is_empty():
-		actions.pop_back()
+		redo_stack.append(actions.pop_back())
+
+func can_undo() -> bool:
+	return not actions.is_empty()
+
+func can_redo() -> bool:
+	return not redo_stack.is_empty()
+
+## Re-apply the most recently undone action. It is validated like any new action; returns "" on success, else the reason.
+func redo() -> String:
+	if redo_stack.is_empty():
+		return "Nothing to redo."
+	var a: Dictionary = redo_stack[redo_stack.size() - 1]
+	var candidate := actions.duplicate(true)
+	candidate.append(a)
+	var errs := PlanValidator.hard_errors(mission, Plan.from_variant(candidate))
+	if not errs.is_empty():
+		return errs[0]["message"]
+	actions.append(a)
+	redo_stack.pop_back()
+	return ""
 
 func clear() -> void:
 	actions.clear()
+	redo_stack.clear()
+
+## Actions that make sense at the cell the player will be standing on after the plan so far, for the contextual dock row.
+## [{id, label, icon, action}]. Only legal, useful actions are offered (the validator still has the final say).
+func available_actions() -> Array:
+	var out: Array = []
+	var pos := virtual_pos()
+	var tile: String = mission.grid.tile(pos)
+	var has_acq := false
+	var has_exit := false
+	var disabled_cams := {}
+	for a in actions:
+		match str(a.get("type", "")):
+			"acquire": has_acq = true
+			"exit": has_exit = true
+			"disable": disabled_cams[str(a.get("camera", ""))] = true
+	if tile == "K" and not has_key():
+		out.append({"id": "pickup", "label": "KEYCARD", "icon": "key", "action": {"type": "pickup"}})
+	if tile == "T" and not has_acq:
+		out.append({"id": "acquire", "label": "TAKE TARGET", "icon": "gem", "action": {"type": "acquire"}})
+	for cd in mission.data.get("cameras", []):
+		if MissionSchema.panel_cells(cd).has(pos) and not disabled_cams.has(str(cd["id"])):
+			out.append({"id": "disable_" + str(cd["id"]), "label": "DISABLE %s" % str(cd["id"]).to_upper(), "icon": "camera", "action": {"type": "disable", "camera": str(cd["id"])}})
+	if tile == "X" and not has_exit:
+		out.append({"id": "exit", "label": "EXIT", "icon": "exit", "action": {"type": "exit"}})
+	return out
+
+## Ticks the plan so far will take (one per primitive step), and the tick at which each action starts.
+func estimate_ticks() -> int:
+	if actions.is_empty():
+		return 0
+	return Plan.from_variant(actions).compile(mission).size()
+
+func action_start_ticks() -> Array:
+	var out: Array = []
+	for i in actions.size():
+		out.append(Plan.from_variant(actions.slice(0, i)).compile(mission).size() if i > 0 else 0)
+	return out
 
 ## Remove one step. Later steps may depend on it (position, key), so the shortened plan is re-validated and the removal is
 ## refused (plan unchanged) if it would leave an illegal step. Returns "" on success.
@@ -59,6 +119,7 @@ func try_remove(index: int) -> String:
 	if not PlanValidator.hard_errors(mission, Plan.from_variant(candidate)).is_empty():
 		return "Later steps depend on this one. Undo from the end instead."
 	actions = candidate
+	redo_stack.clear()
 	return ""
 
 ## Draft persistence (a phone app can be killed in the background at any time).
@@ -142,10 +203,10 @@ func projection() -> Dictionary:
 		var r := run()
 		if r["valid"]:
 			if r["outcome"] == "success":
-				return {"status": "done", "steps": int(r["ticks"]), "stars": int(r["rating"]["stars"]), "par": int(r["rating"]["par"])}
+				return {"status": "done", "ticks": int(r["ticks"]), "steps": int(r["ticks"]), "stars": int(r["rating"]["stars"]), "par": int(r["rating"]["par"])}
 			var cs: Dictionary = r["cause"]
 			if cs.get("reason", "") in ["detected", "contact"]:
-				return {"status": "caught", "tick": int(cs["tick"]), "who": str(cs.get("guard", "")), "cell": cs.get("player_pos", Vector2i(-1, -1))}
+				return {"status": "caught", "tick": int(cs["tick"]), "who": str(cs.get("guard", "")), "cell": cs.get("player_pos", Vector2i(-1, -1)), "ticks": int(r["ticks"])}
 			return {"status": "invalid"}
 	var sim = Simulation.new(mission)
 	for prim in plan.compile(mission):
@@ -156,12 +217,12 @@ func projection() -> Dictionary:
 	for e in sim.events:
 		if e["type"] in ["detected", "contact"]:
 			var at: Variant = e.get("player_pos", sim.cause.get("player_pos", Vector2i(-1, -1)))
-			return {"status": "caught", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": at}
+			return {"status": "caught", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": at, "ticks": sim.tick}
 		if e["type"] == "sighted" and seen.is_empty():
-			seen = {"status": "seen", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": e.get("player_pos", Vector2i(-1, -1))}
+			seen = {"status": "seen", "tick": int(e["tick"]), "who": str(e.get("guard", "")), "cell": e.get("player_pos", Vector2i(-1, -1)), "ticks": sim.tick}
 	if not seen.is_empty():
 		return seen
-	return {"status": "clear", "steps": sim.tick}
+	return {"status": "clear", "steps": sim.tick, "ticks": sim.tick}
 
 ## The cells the player will actually walk (shortest paths the engine uses), starting at the entry: for drawing the route.
 ## Waypoints (the tapped cells) are returned separately so the board can mark them.

@@ -903,5 +903,7 @@
   "max_ticks": 150,
   "suspicion_threshold": 3
  },
- "unseen_fastest": 44
+ "unseen_fastest": 44,
+ "chapter": 1,
+ "skill": "Disable a camera at its panel, or time its sweep"
 }

@@ -1,252 +1,170 @@
-## TitleScreen: the first thing a player sees. An animated blueprint heist (a guard patrols, a searchlight sweeps, dust drifts)
-## behind the logo, one dominant PLAY action, and quiet secondary buttons. Motion stops under Reduce motion.
+## TitleScreen: the portrait main menu (spec A3). Logo, tagline, hero art (~1/3 of the height), one primary CTA
+## (CONTINUE / NEW GAME) and Campaign / Challenges / Settings. No shop, energy, daily gate or ads.
 extends Control
 const Style = preload("res://src/ui/style.gd")
 const Art = preload("res://src/ui/art.gd")
 
 signal play_pressed
-signal cases_pressed
+signal campaign_pressed
+signal challenges_pressed
 signal settings_pressed
-signal help_pressed
 
 var reduce_motion := false
 var play_btn: Button
-var cases_btn: Button
+var campaign_btn: Button
+var challenges_btn: Button
 var settings_btn: Button
-var help_btn: Button
-var stars_label: Label
-var status_label: Label
-var backdrop: Control
+var version_label: Label
 var logo: RichTextLabel
-var kicker_label: Label
-var mask_rect: TextureRect
+var status_label: Label
+var hero: Control
 var _t := 0.0
 
-## The animated scene. Plan coordinates are 20 x 12 units.
-class Backdrop extends Control:
+## The hero scene: night sky, moon, a lit skyline and a fedora silhouette. Purely decorative and deterministic.
+class Hero extends Control:
 	var t := 0.0
-	const PLAN := Vector2(20, 12)
-	const GUARD_PATH := [Vector2(9, 2.5), Vector2(12.5, 2.5), Vector2(12.5, 9.5), Vector2(9, 9.5)]
-	const PLAYER_PATH := [Vector2(1.5, 10), Vector2(5, 10), Vector2(5, 6), Vector2(7, 6), Vector2(11, 6), Vector2(15.5, 6), Vector2(15.5, 3)]
-
-	func _plan_xf() -> Array:
-		var avail := Vector2(size.x * 0.5 - 70.0, size.y * 0.62)
-		var k := minf(avail.x / PLAN.x, avail.y / PLAN.y)
-		var org := Vector2(size.x * 0.5 + 20.0 + (avail.x - PLAN.x * k) * 0.5, size.y * 0.2 + (avail.y - PLAN.y * k) * 0.5)
-		return [org, k]
-
-	static func _along(path: Array, dist: float, loop: bool) -> Array:   # position + heading at `dist` units along a polyline
-		var total := 0.0
-		var n: int = path.size()
-		var segs := n if loop else n - 1
-		for i in segs:
-			total += path[i].distance_to(path[(i + 1) % n])
-		var d := fmod(dist, total)
-		for i in segs:
-			var a: Vector2 = path[i]
-			var b: Vector2 = path[(i + 1) % n]
-			var l := a.distance_to(b)
-			if d <= l:
-				return [a.lerp(b, d / maxf(l, 0.001)), (b - a).normalized()]
-			d -= l
-		return [path[0], Vector2.RIGHT]
-
 	func _draw() -> void:
 		var s := size
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([Style.INK_2, Style.INK_2, Style.INK, Style.INK]))
-		var step := 56.0
-		var off := fmod(t * 7.0, step)
-		var gcol := Color(Style.LINE.r, Style.LINE.g, Style.LINE.b, 0.28)
-		for i in int(s.x / step) + 3:
-			var x := i * step - off
-			draw_line(Vector2(x, 0), Vector2(x, s.y), gcol if i % 4 != 0 else Color(gcol.r, gcol.g, gcol.b, 0.5), 1.0)
-		for j in int(s.y / step) + 3:
-			var y := j * step - off
-			draw_line(Vector2(0, y), Vector2(s.x, y), gcol if j % 4 != 0 else Color(gcol.r, gcol.g, gcol.b, 0.5), 1.0)
-		var xf := _plan_xf()
-		var o: Vector2 = xf[0]
-		var k: float = xf[1]
-		var wall := Color(Style.CYAN.r, Style.CYAN.g, Style.CYAN.b, 0.7)
-		draw_rect(Rect2(o, PLAN * k), Color(Style.INK.r, Style.INK.g, Style.INK.b, 0.55))
-		var lw := maxf(3.0, k * 0.16)
-		draw_rect(Rect2(o, PLAN * k), wall, false, lw)
-		for seg in [[Vector2(7, 0), Vector2(7, 5)], [Vector2(7, 7), Vector2(7, 12)], [Vector2(14, 0), Vector2(14, 2)], [Vector2(14, 4), Vector2(14, 12)], [Vector2(14, 6), Vector2(17, 6)], [Vector2(18.2, 6), Vector2(20, 6)]]:
-			draw_line(o + seg[0] * k, o + seg[1] * k, wall, lw)
-		draw_texture_rect(Art.sprite("door", int(k * 1.1)), Rect2(o + Vector2(6.45, 5) * k, Vector2(1.1, 2) * k), false)
-		draw_texture_rect(Art.sprite("entry", int(k * 1.3)), Rect2(o + Vector2(0.25, 9.3) * k, Vector2(1.3, 1.3) * k), false)
-		var pulse := 1.0 + 0.08 * sin(t * 3.0)
-		var gs := k * 1.5 * pulse
-		draw_texture_rect(Art.sprite("gem", int(k * 1.7)), Rect2(o + Vector2(16.6, 2.8) * k - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false)
-		# searchlight cone from the patrolling guard
-		var gp: Array = _along(GUARD_PATH, t * 1.9, true)
-		var gpos: Vector2 = o + (gp[0] as Vector2) * k
-		var heading: Vector2 = gp[1]
-		var reach := k * 5.0
-		var a0 := heading.angle()
-		var cone := PackedVector2Array([gpos, gpos + Vector2.from_angle(a0 - 0.6) * reach, gpos + Vector2.from_angle(a0 + 0.6) * reach])
-		draw_polygon(cone, PackedColorArray([Color(1.0, 0.72, 0.22, 0.42), Color(1.0, 0.72, 0.22, 0.0), Color(1.0, 0.72, 0.22, 0.0)]))
-		draw_set_transform(gpos + Vector2(0, k * 0.35), 0.0, Vector2.ONE)
-		draw_circle(Vector2.ZERO, k * 0.5, Color(0, 0, 0, 0.35))
-		draw_set_transform(gpos, a0, Vector2.ONE)
-		var gsz := k * 1.5
-		draw_texture_rect(Art.sprite("guard", int(gsz)), Rect2(Vector2(-gsz, -gsz) * 0.5, Vector2(gsz, gsz)), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var pp: Array = _along(PLAYER_PATH, t * 1.25, false)
-		var ppos: Vector2 = o + (pp[0] as Vector2) * k
-		var psz := k * 1.35
-		draw_circle(ppos + Vector2(0, k * 0.3), k * 0.42, Color(0, 0, 0, 0.35))
-		draw_texture_rect(Art.sprite("player", int(psz)), Rect2(ppos - Vector2(psz, psz) * 0.5, Vector2(psz, psz)), false)
-		# a slow wide searchlight sweeping the sky-side of the screen
-		var sweep := 1.25 + 0.35 * sin(t * 0.45)
-		var apex := Vector2(s.x * 0.04, -30.0)
-		draw_polygon(PackedVector2Array([apex, apex + Vector2.from_angle(sweep - 0.17) * s.x * 1.2, apex + Vector2.from_angle(sweep + 0.17) * s.x * 1.2]),
-			PackedColorArray([Color(1.0, 0.85, 0.5, 0.16), Color(1.0, 0.85, 0.5, 0.0), Color(1.0, 0.85, 0.5, 0.0)]))
-		for i in 30:   # dust in the light
-			var px := fmod(float(i) * 97.3 + t * (5.0 + float(i % 5) * 2.0), s.x)
-			var py := fposmod(float(i) * 53.7 - t * (3.0 + float(i % 4)), s.y)
-			draw_circle(Vector2(px, py), 1.2 + float(i % 3) * 0.7, Color(1.0, 0.82, 0.45, 0.22))
-		var edge := 150.0   # vignette keeps the eye on the centre and the text legible
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(edge, 0), Vector2(edge, s.y), Vector2(0, s.y)]), PackedColorArray([Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.6)]))
-		draw_polygon(PackedVector2Array([Vector2(s.x - edge, 0), Vector2(s.x, 0), s, Vector2(s.x - edge, s.y)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0)]))
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([Color("08223a"), Color("08223a"), Color("06111d"), Color("06111d")]))
+		var mc := Vector2(s.x * 0.80, s.y * 0.2)
+		var mr := minf(s.x, s.y) * 0.09
+		for i in 4:   # soft moon glow
+			draw_circle(mc, mr * (2.6 - i * 0.55), Color(0.75, 0.88, 1.0, 0.035 + 0.02 * i))
+		draw_circle(mc, mr, Color("dcecff"))
+		draw_circle(mc + Vector2(mr * 0.3, -mr * 0.15), mr * 0.82, Color("c7dcf3"))
+		var seed := 7
+		var x := -6.0
+		var base := s.y
+		while x < s.x:
+			seed = (seed * 1103515245 + 12345) & 0x7fffffff
+			var w := 26.0 + float(seed % 30)
+			seed = (seed * 1103515245 + 12345) & 0x7fffffff
+			var h := s.y * (0.28 + float(seed % 100) / 100.0 * 0.5)
+			var shade := 0.10 + float(seed % 7) * 0.008
+			draw_rect(Rect2(x, base - h, w, h), Color(0.03, 0.10 + shade, 0.17 + shade, 1.0))
+			var wy := base - h + 8.0
+			var k := 0
+			while wy < base - 10.0:
+				var wx := x + 5.0
+				while wx < x + w - 6.0:
+					seed = (seed * 1103515245 + 12345) & 0x7fffffff
+					if seed % 5 < 2:
+						draw_rect(Rect2(wx, wy, 4.0, 6.0), Color(1.0, 0.82, 0.3, 0.75 if seed % 3 != 0 else 0.4))
+					wx += 9.0
+				wy += 13.0
+				k += 1
+			x += w + 3.0
+		# the detective: dark silhouette with a cyan rim light
+		var H := s.y * 0.82
+		var c := Vector2(s.x * 0.36, s.y)
+		var top := c.y - H
+		var dark := Color("02060c")
+		var coat := PackedVector2Array([c + Vector2(-0.17 * H, top - c.y + 0.27 * H), c + Vector2(0.17 * H, top - c.y + 0.27 * H), c + Vector2(0.33 * H, 0), c + Vector2(-0.33 * H, 0)])
+		draw_colored_polygon(coat, dark)
+		draw_polyline(PackedVector2Array([coat[1], coat[2]]), Color(0.15, 0.78, 0.96, 0.7), 2.0)
+		draw_circle(c + Vector2(0, top - c.y + 0.19 * H), 0.075 * H, dark)
+		var brim := PackedVector2Array()
+		for i in 24:
+			var a := TAU * float(i) / 24.0
+			brim.append(c + Vector2(cos(a) * 0.21 * H, top - c.y + 0.125 * H + sin(a) * 0.028 * H))
+		draw_colored_polygon(brim, dark)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-0.12 * H, top - c.y + 0.125 * H), c + Vector2(-0.10 * H, top - c.y + 0.03 * H), c + Vector2(0.10 * H, top - c.y + 0.03 * H), c + Vector2(0.12 * H, top - c.y + 0.125 * H)]), dark)
+		draw_polyline(PackedVector2Array([c + Vector2(0.10 * H, top - c.y + 0.03 * H), c + Vector2(0.12 * H, top - c.y + 0.125 * H)]), Color(0.15, 0.78, 0.96, 0.7), 2.0)
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x, 14), Vector2(0, 14)]), PackedColorArray([Color("06111d"), Color("06111d"), Color(0.02, 0.07, 0.11, 0), Color(0.02, 0.07, 0.11, 0)]))
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop = Backdrop.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(backdrop)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 44)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(margin)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(col)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(top)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(spacer)
-	help_btn = _icon_btn("help", "How to play", func(): help_pressed.emit())
-	top.add_child(help_btn)
-	settings_btn = _icon_btn("sliders", "Settings", func(): settings_pressed.emit())
-	top.add_child(settings_btn)
-	var brand := HBoxContainer.new()
-	brand.add_theme_constant_override("separation", 14)
-	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(brand)
-	var mask := TextureRect.new()
-	mask_rect = mask
-	mask.texture = Art.icon("mask", 72, Style.AMBER)
-	mask.custom_minimum_size = Vector2(72, 72)
-	mask.size_flags_vertical = Control.SIZE_SHRINK_END
-	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	brand.add_child(mask)
-	var kicker := Label.new()
-	kicker_label = kicker
-	kicker.text = "A TACTICAL HEIST PLANNER"
-	Style.display(kicker, 30, Style.CYAN)
-	kicker.size_flags_vertical = Control.SIZE_SHRINK_END
-	brand.add_child(kicker)
+	var bg := ColorRect.new()
+	bg.color = Style.INK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 16)
+	add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	m.add_child(v)
 	logo = RichTextLabel.new()
 	logo.bbcode_enabled = true
 	logo.fit_content = true
 	logo.scroll_active = false
-	logo.autowrap_mode = TextServer.AUTOWRAP_OFF
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	logo.add_theme_font_override("normal_font", Style.font("display"))
-	logo.add_theme_constant_override("line_separation", -30)
-	col.add_child(logo)
+	logo.add_theme_font_override("normal_font", Style.font("logo"))
+	logo.add_theme_constant_override("line_separation", -14)
+	v.add_child(logo)
 	var tag := Label.new()
-	tag.text = "Plan every move. Vanish without a trace."
+	tag.text = "Plan. Outsmart. Execute."
 	tag.add_theme_color_override("font_color", Style.TEXT_DIM)
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tag.custom_minimum_size = Vector2(120, 0)
-	col.add_child(tag)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(fill)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 14)
-	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(actions)
-	play_btn = Button.new()
+	v.add_child(tag)
+	hero = Hero.new()
+	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero.custom_minimum_size = Vector2(0, 150)
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.clip_contents = true
+	v.add_child(hero)
+	play_btn = _btn("CONTINUE", "play", "Primary", 56)
 	play_btn.name = "PlayButton"
-	play_btn.theme_type_variation = "Primary"
-	play_btn.icon = Art.icon("play", 44, Style.INK)
-	play_btn.add_theme_font_size_override("font_size", 44)
-	play_btn.custom_minimum_size = Vector2(330, 100)
 	play_btn.pressed.connect(func(): play_pressed.emit())
-	Style.press_fx(play_btn)
-	actions.add_child(play_btn)
-	cases_btn = Button.new()
-	cases_btn.name = "CasesButton"
-	cases_btn.text = "CASE FILES"
-	cases_btn.icon = Art.icon("map", 34, Style.CYAN)
-	cases_btn.add_theme_font_override("font", Style.font("bold"))
-	cases_btn.custom_minimum_size = Vector2(250, 100)
-	cases_btn.pressed.connect(func(): cases_pressed.emit())
-	Style.press_fx(cases_btn)
-	actions.add_child(cases_btn)
+	v.add_child(play_btn)
+	campaign_btn = _btn("Campaign", "map", "", 52)
+	campaign_btn.name = "CampaignButton"
+	campaign_btn.pressed.connect(func(): campaign_pressed.emit())
+	v.add_child(campaign_btn)
+	challenges_btn = _btn("Challenges", "trophy", "", 52)
+	challenges_btn.name = "ChallengesButton"
+	challenges_btn.pressed.connect(func(): challenges_pressed.emit())
+	v.add_child(challenges_btn)
+	settings_btn = _btn("Settings", "sliders", "", 52)
+	settings_btn.name = "SettingsButton"
+	settings_btn.pressed.connect(func(): settings_pressed.emit())
+	v.add_child(settings_btn)
 	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 18)
-	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(foot)
-	var star := TextureRect.new()
-	star.texture = Art.icon("star_fill", 30, Style.AMBER)
-	star.custom_minimum_size = Vector2(30, 30)
-	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot.add_child(star)
-	stars_label = Label.new()
-	stars_label.add_theme_color_override("font_color", Style.TEXT)
-	foot.add_child(stars_label)
+	v.add_child(foot)
 	status_label = Label.new()
+	status_label.add_theme_font_size_override("font_size", 12)
 	status_label.add_theme_color_override("font_color", Style.TEXT_DIM)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(status_label)
+	version_label = Label.new()
+	version_label.add_theme_font_size_override("font_size", 12)
+	version_label.add_theme_color_override("font_color", Style.TEXT_DIM)
+	foot.add_child(version_label)
 	_fit()
 
-## Scale the lockup to the screen height so nothing overflows on short landscape phones (touch targets keep their floor).
+func _btn(text: String, icon: String, variation: String, h: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.icon = Art.icon(icon, 22, Style.INK if variation == "Primary" else Style.CYAN)
+	if variation != "":
+		b.theme_type_variation = variation
+	b.custom_minimum_size = Vector2(0, h)
+	b.add_theme_font_size_override("font_size", 17)
+	Style.press_fx(b)
+	return b
+
+## Scale the wordmark to the screen height so short phones (360 x 640) keep room for the buttons.
 func _fit() -> void:
 	if logo == null:
 		return
-	var f := clampf(size.y / 720.0, 0.6, 1.0)
-	logo.text = "[color=#eaf2ff][font_size=%d]PERFECT[/font_size][/color]\n[color=#ffb938][font_size=%d]HEIST[/font_size][/color]" % [int(120.0 * f), int(156.0 * f)]
-	kicker_label.add_theme_font_size_override("font_size", int(30.0 * f))
-	mask_rect.custom_minimum_size = Vector2(72.0 * f, 72.0 * f)
-	play_btn.custom_minimum_size = Vector2(330.0, maxf(76.0, 100.0 * f))
-	cases_btn.custom_minimum_size = Vector2(250.0, maxf(76.0, 100.0 * f))
+	var f := clampf(size.y / 852.0, 0.66, 1.0)
+	logo.text = "[color=#f4f7fa][font_size=%d]PERFECT[/font_size][/color]\n[color=#ffd21f][font_size=%d]HEIST[/font_size][/color]" % [int(58.0 * f), int(76.0 * f)]
+	hero.custom_minimum_size = Vector2(0, 90.0 + 60.0 * f)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_fit()
 
-func _icon_btn(kind: String, tip: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.icon = Art.icon(kind, 38, Style.CYAN)
-	b.tooltip_text = tip
-	b.custom_minimum_size = Vector2(84, 84)
-	b.pressed.connect(cb)
-	Style.press_fx(b)
-	return b
+func set_continue(has_progress: bool, label: String) -> void:
+	play_btn.text = label if has_progress else "NEW GAME"
 
-func set_continue(label: String, first_time: bool) -> void:
-	play_btn.text = ("  PLAY" if first_time else "  " + label)
-
-func set_summary(stars: int, total: int, saved_text: String) -> void:
-	stars_label.text = "%d / %d" % [stars, total]
-	status_label.text = saved_text
+func set_summary(text: String, version: String) -> void:
+	status_label.text = text
+	version_label.text = version
 
 func _process(delta: float) -> void:
 	if visible and not reduce_motion:
 		_t += delta
-		backdrop.t = _t
-		backdrop.queue_redraw()
+		hero.t = _t
