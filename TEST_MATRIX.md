@@ -5,7 +5,7 @@
 **Run everything:** `GODOT=/path/to/godot-4.3 ./run_tests.sh` (≈ 3–4 min; the solver suite's exhaustive reference searches dominate).
 **One suite:** `godot --headless --path . -s res://tools/run_suite.gd -- <save|solver|schema|ui|content|accessibility|guard|board|audio|tutorial|player_experience|design>`.
 `run_tests.sh` exits non-zero if **any check fails or the engine prints any `SCRIPT ERROR` / `Parse Error` / `Compile Error` / `ERROR:` line** (a script
-error inside a test coroutine would otherwise hide behind a green summary). Latest full run (Phase 2 branch): **1779 checks, 0 failed, 1 inconclusive, exit 0** (1671 baseline + simkey 21 + tickorder 17 + 4 solver adversarial + savematrix 51 + campaign 15 = 1779; suites: save 102, solver 34, schema 198, ui 70, board 34, content 356, accessibility 16, guard 21, audio 36, tutorial 17, player_experience 112, design 47, core 628).
+error inside a test coroutine would otherwise hide behind a green summary). Latest full run (Phase 2 branch): **1801 checks, 0 failed, 1 inconclusive, exit 0** (1671 baseline + simkey 21 + tickorder 17 + 4 solver adversarial + savematrix 51 + campaign 15 + exploit 22 = 1801; suites: save 102, solver 34, schema 198, ui 70, board 34, content 356, accessibility 16, guard 21, audio 36, tutorial 17, player_experience 112, design 47, core 628).
 
 ## Suites
 
@@ -29,6 +29,7 @@ error inside a test coroutine would otherwise hide behind a green summary). Late
 | `tests/suites/tickorder_suite.gd` | **P2** | 17 | ~20 s | detection beats exit; player moves before guards; guard index order; DISABLE before perception; identical event logs; no randomness/clock/dict-order in `src/sim`; replay prefix property for every reference of every mission; exact perception boundary, suspicion escalation/decay, noise investigation + patrol resumption, guard+camera same-tick, empty patrol/camera rejected | source scan + repeat-run equality |
 | `tests/suites/savematrix_suite.gd` | **P3** | 51 | <1 s | named recovery/migration scenarios M01–M12, C01–C08, H01–H02, F01, S01–S03, T01, R01 (see `docs/audit/01_save_integrity.md`): each loads safely, re-saves to a clean file, keeps the last good copy | quarantine removal is detected (M12, R01 fail) |
 | `tests/suites/campaign_suite.gd` | **P4** | 15 | <1 s | registry == files == design records; every mission passes schema with unique id == file name; play-through unlocks every mission in order with no dead end; replays never lower progress; copy length limits; missing/invalid/duplicate/malformed mission rejected with coded errors | — |
+| `tests/suites/exploit_suite.gd` | **P5** | 22 | ~3 s | EX-01…EX-18 of `docs/audit/EXPLOIT_MATRIX.md`: equipment limits, door/key/wall/exit legality (validator and simulation), undo/redo/remove/draft, duplicates, challenge integrity, rating determinism, validator⇒simulation agreement over 100+ random plans | — |
 ## Tools (evidence generators, not part of the regression run)
 `tools/player_bots.gd` (simulated players), `tools/try_mission.gd`, `tools/diff_solver.gd -- <first> <count>` (large differential run; last: seeds 100–249 → 145 compared, **0 mismatches**), `tools/analyze.gd <mission>
 [--write-par] [--write-refs]`, `tools/mission_report.gd`, `tools/mobile_shot.gd` (screenshots), `tools/make_icon.gd`, `tools/android/*`.

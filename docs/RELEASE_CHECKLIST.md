@@ -3,7 +3,7 @@
 > **Last verified against commit `2657496` (0.11.0).** Volatile facts here are owned by source or by the document named in `docs/SOURCE_OF_TRUTH.md`.
 | Item | Status |
 |---|---|
-| Full regression `./run_tests.sh` (1779 passed, 0 failed, 1 inconclusive, exit 0) | PASS (see TEST_MATRIX) |
+| Full regression `./run_tests.sh` (1801 passed, 0 failed, 1 inconclusive, exit 0) | PASS (see TEST_MATRIX) |
 | Portrait orientation, 393×852 baseline, no horizontal overflow | PASS (layout audit) |
 | Portrait screenshots at 393×852 and 360×640 from the running build | DONE (`docs/screenshots/portrait/`) |
 | Signed AAB (target/compile SDK 36, minSdk 21, no permissions) | see `tools/android/build_release.sh`; final artefacts in the session report |
