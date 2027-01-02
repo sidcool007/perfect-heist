@@ -12,7 +12,7 @@ S=$(date +%s)
 "$G" --headless --path . -s res://tests/run_tests.gd > "$OUT/tests_core_raw.txt" 2>&1; CORE_EXIT=$?
 CORE_T=$(( $(date +%s) - S ))
 : > "$OUT/tests_suites_raw.txt"; : > "$OUT/suites.tsv"
-for s in save solver schema ui board content accessibility guard audio tutorial player_experience design simkey tickorder savematrix campaign exploit; do
+for s in save solver schema ui board content accessibility guard audio tutorial player_experience design simkey tickorder savematrix campaign exploit cvd; do
   a=$(date +%s); r=$("$G" --headless --path . -s res://tools/run_suite.gd -- $s 2>&1 | tee -a "$OUT/tests_suites_raw.txt" | grep -E "^$s: [0-9]+ passed"); e=${PIPESTATUS[0]}
   p=$(echo "$r" | sed -E 's/.*: ([0-9]+) passed, ([0-9]+) failed.*/\1/'); f=$(echo "$r" | sed -E 's/.*: ([0-9]+) passed, ([0-9]+) failed.*/\2/')
   printf "%s\t%s\t%s\t%s\n" "$s" "${p:-0}" "${f:-?}" "$(( $(date +%s) - a ))" >> "$OUT/suites.tsv"
