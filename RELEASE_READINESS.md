@@ -6,13 +6,13 @@
 A signed Play bundle (AAB, **target API 36**, minSdk 21, **no permissions**) and a matching signed universal APK build and verify with the official
 Android tools. Nothing marked *Not verified* below should be assumed to work. Device validation is a separate activity from everything in this file.
 
-## 1. Facts about the artifacts (inspected on the 0.11.0 / code 5 build output)
+## 1. Facts about the artifacts (inspected on the 0.11.1 / code 6 build output)
 
 | Item | Value | How verified |
 |---|---|---|
 | Play bundle | `build/perfect-heist-release.aab` (≈ 45.5 MB, arm64-v8a + armeabi-v7a) | `tools/android/build_release.sh`; `bundletool validate` |
 | Sideload APK | universal APK derived **from the bundle** (same code/manifest as Play serves), ≈ 45.7 MB | `bundletool build-apks --mode=universal` |
-| Version | code 5, name 0.11.0, package `org.perfectheist.game` (**placeholder id**: decide before the first upload, it cannot change afterwards) | manifest dump |
+| Version | code 6, name 0.11.1, package `org.perfectheist.game` (**placeholder id**: decide before the first upload, it cannot change afterwards) | manifest dump |
 | SDK levels | **minSdk 21, targetSdk 36, compileSdk 36** | `bundletool dump manifest`, `aapt2 dump badging` |
 | Permissions | **none** (no INTERNET, storage, camera, microphone, location) | manifest dump: no `uses-permission` |
 | Signature | APK: **v1 + v2 + v3 true** (apksigner 36.0.0), zip-aligned; AAB: jarsigner verified. Signed with a *release-type* key (see R-02) | official `apksigner`, `zipalign`, `jarsigner` |

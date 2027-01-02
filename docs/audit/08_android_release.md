@@ -1,2 +1,5 @@
 # 08 Android release
 See `tools/android/build_release.sh` and `docs/RELEASE_CHECKLIST.md`. Target/compile SDK 36, min 21, no permissions. Build artefacts for this branch: see the final report. The universal APK is signed with a throw-away release-type key (not for Play). **Physical-device install/launch/lifecycle testing: NOT RUN.** Portrait orientation is set in the export preset via `window/handheld/orientation` (=portrait).
+
+## 0.11.1 / code 6 build (verified with official tools, this session)
+AAB built from `main` after the localisation work; universal APK derived with bundletool and signed with the throw-away release-type key (**not for Play**). `zipalign -c 4` OK; `apksigner verify`: v1, v2, v3 true; `aapt2 dump badging`: package `org.perfectheist.game`, versionCode 6 / 0.11.1, targetSdk 36, compileSdk 36, **no `uses-permission`**; manifest `screenOrientation=1` (portrait); `assets/i18n/en.json` and all 12 mission files are inside the APK. Build script and export preset agree (`tools/android/check_sdk_consistency.sh`). **Not installed or run on any device (NOT RUN).**
