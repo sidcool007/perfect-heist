@@ -54,6 +54,8 @@ func _run() -> void:
 	test_intel()
 	test_stars()
 	await preload("res://tests/suites/save_suite.gd").new().run(self)
+	preload("res://tests/suites/savematrix_suite.gd").new().run(self)
+	preload("res://tests/suites/campaign_suite.gd").new().run(self)
 	preload("res://tests/suites/solver_suite.gd").new().run(self)
 	await preload("res://tests/suites/schema_suite.gd").new().run(self)
 	await preload("res://tests/suites/ui_suite.gd").new().run(self)
