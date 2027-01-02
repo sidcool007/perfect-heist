@@ -104,7 +104,7 @@ func _colour_independence() -> void:
 	t.check(src.contains('_label(pc, "P"') and src.contains('"KEY"') and src.contains('"EXIT"') and src.contains('"IN"'), "panels, keycards, exit and entry are text-labelled")
 	var ui := FileAccess.get_file_as_string("res://src/ui/main.gd")
 	t.check(ui.contains('static func star_text') and ui.contains('"[*]".repeat(n)'), "stars are plain text '[*]' (no glyph or colour dependence)")
-	t.check(ui.contains('_stat_row("eye"') and ui.contains('"earned" if rating["unseen"]'), "debrief states every star criterion in words (earned / not earned) with an icon row, never colour alone")
+	t.check(ui.contains('_stat_row("eye"') and ui.contains('Strings.t("ui.earned") if rating["unseen"]') and ui.contains('Strings.t("ui.not_earned")'), "debrief states every star criterion in words (earned / not earned) with an icon row, never colour alone")
 
 func _audio_independence() -> void:
 	# every sound-producing event must also be visible as text: listed in the debrief's key moments (so a deaf/muted player misses nothing)

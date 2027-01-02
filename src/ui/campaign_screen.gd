@@ -1,6 +1,7 @@
 ## CampaignScreen: chapter list (spec A4) and vertical mission list (spec A5). Everything shown is derived from the save data
 ## and the real mission files: no placeholder missions, no fabricated progress.
 extends Control
+const Strings = preload("res://src/app/strings.gd")
 const Style = preload("res://src/ui/style.gd")
 const Art = preload("res://src/ui/art.gd")
 const MapThumb = preload("res://src/ui/map_thumb.gd")
@@ -41,7 +42,7 @@ func _ready() -> void:
 	back_btn.name = "CampaignBack"
 	back_btn.icon = Art.icon("back", 24, Style.TEXT)
 	back_btn.theme_type_variation = "Ghost"
-	back_btn.tooltip_text = "Back"
+	back_btn.tooltip_text = Strings.t("ui.back")
 	back_btn.custom_minimum_size = Vector2(48, 48)
 	back_btn.pressed.connect(func(): back_pressed.emit())
 	Style.press_fx(back_btn)
@@ -120,7 +121,7 @@ func _thumb(m, w: float, h: float, dim: bool) -> Control:
 ## chapters: [{n, name, theme, done, total, stars, stars_total, unlocked, requirement, thumb_mission}]
 func show_chapters(chapters: Array) -> void:
 	view = "chapters"
-	title_label.text = "Campaign"
+	title_label.text = Strings.t("campaign.campaign")
 	scroll_chapters.visible = true
 	scroll_missions.visible = false
 	_clear(chapters_box)
@@ -153,7 +154,7 @@ func _chapter_card(c: Dictionary) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(v)
 	var k := Label.new()
-	k.text = "Chapter %d" % int(c["n"])
+	k.text = Strings.t("campaign.chapter_d") % int(c["n"])
 	k.add_theme_font_size_override("font_size", 13)
 	k.add_theme_color_override("font_color", Style.TEXT_DIM)
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -177,7 +178,7 @@ func _chapter_card(c: Dictionary) -> Button:
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(_stars_text(int(c["stars"]), int(c["stars_total"])))
 		var mc := Label.new()
-		mc.text = "%d / %d missions" % [int(c["done"]), int(c["total"])]
+		mc.text = Strings.n("campaign.missions_done", int(c["total"]), {"done": int(c["done"])})
 		mc.add_theme_font_size_override("font_size", 13)
 		mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(mc)
@@ -193,14 +194,14 @@ func _chapter_card(c: Dictionary) -> Button:
 ## chapter: {n, name}; entries: [{id, number, mission, unlocked, stars, best, draft, selected, requirement}]
 func show_missions(chapter: Dictionary, entries: Array) -> void:
 	view = "missions"
-	title_label.text = "Chapter %d – %s" % [int(chapter["n"]), chapter["name"]]
+	title_label.text = Strings.t("campaign.chapter_d_s") % [int(chapter["n"]), chapter["name"]]
 	scroll_chapters.visible = false
 	scroll_missions.visible = true
 	_clear(list)
 	for e in entries:
 		list.add_child(_mission_card(e))
 
-const DIFF_WORDS := ["", "Easy", "Moderate", "Hard", "Very hard", "Expert"]
+const DIFF_KEYS := ["", "diff.easy", "diff.moderate", "diff.hard", "diff.very_hard", "diff.expert"]
 
 func _mission_card(e: Dictionary) -> Button:
 	var b := Button.new()
@@ -228,16 +229,16 @@ func _mission_card(e: Dictionary) -> Button:
 	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(v)
-	var mname: String = str(e["mission"].data["name"]) if e["mission"] != null else "Unavailable"
+	var mname: String = str(e["mission"].data["name"]) if e["mission"] != null else Strings.t("campaign.unavailable")
 	var t := Label.new()
-	t.text = "M%d  %s" % [int(e["number"]), mname]
+	t.text = Strings.t("ui.mission_heading", {"n": int(e["number"]), "name": mname})
 	Style.display(t, 16)
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
 	var sk := Label.new()
-	sk.text = str(e["mission"].data.get("skill", "")) if e["mission"] != null else "This mission file is damaged."
+	sk.text = str(e["mission"].data.get("skill", "")) if e["mission"] != null else Strings.t("campaign.this_mission_file_is")
 	if not unlocked and e["mission"] != null:
 		sk.text = str(e["requirement"])
 	sk.add_theme_font_size_override("font_size", 13)
@@ -252,7 +253,7 @@ func _mission_card(e: Dictionary) -> Button:
 		line.add_theme_constant_override("separation", 10)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var diff := Label.new()
-		diff.text = "%s %s" % ["●".repeat(d) + "○".repeat(5 - d), DIFF_WORDS[clampi(d, 0, 5)]]   # symbol AND words (never colour alone)
+		diff.text = "%s %s" % ["●".repeat(d) + "○".repeat(5 - d), Strings.t(DIFF_KEYS[clampi(d, 0, 5)])]   # symbol AND words (never colour alone)
 		diff.add_theme_font_size_override("font_size", 12)
 		diff.add_theme_color_override("font_color", Style.TEXT_DIM)
 		diff.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -271,7 +272,7 @@ func _mission_card(e: Dictionary) -> Button:
 		side.add_child(lk)
 	elif e["selected"]:
 		var sl := Label.new()
-		sl.text = "SELECTED"
+		sl.text = Strings.t("campaign.selected")
 		sl.add_theme_font_size_override("font_size", 12)
 		sl.add_theme_color_override("font_color", Style.AMBER)
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE

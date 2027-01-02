@@ -1,6 +1,7 @@
 ## Planner: UI-independent plan-building controller. UI events call this; it validates before accepting anything,
 ## so the UI can never put an illegal action into the plan (GDD §21: no unvalidated UI mutation).
 extends RefCounted
+const Strings = preload("res://src/app/strings.gd")
 
 const Plan = preload("res://src/sim/plan.gd")
 const PlanValidator = preload("res://src/sim/plan_validator.gd")
@@ -42,7 +43,7 @@ func preview_move(cell: Vector2i) -> Dictionary:
 	if not errs.is_empty():
 		return {"path": [], "error": errs[0]["message"]}
 	var path = Pathfinding.path(mission.grid, virtual_pos(), cell, has_key())
-	return {"path": path if path != null else [], "error": "" if path != null else "No route there."}
+	return {"path": path if path != null else [], "error": "" if path != null else Strings.t("plan.no_route_there")}
 
 func undo() -> void:
 	if not actions.is_empty():
@@ -57,7 +58,7 @@ func can_redo() -> bool:
 ## Re-apply the most recently undone action. It is validated like any new action; returns "" on success, else the reason.
 func redo() -> String:
 	if redo_stack.is_empty():
-		return "Nothing to redo."
+		return Strings.t("plan.nothing_to_redo")
 	var a: Dictionary = redo_stack[redo_stack.size() - 1]
 	var candidate := actions.duplicate(true)
 	candidate.append(a)
@@ -87,14 +88,14 @@ func available_actions() -> Array:
 			"exit": has_exit = true
 			"disable": disabled_cams[str(a.get("camera", ""))] = true
 	if tile == "K" and not has_key():
-		out.append({"id": "pickup", "label": "KEYCARD", "icon": "key", "action": {"type": "pickup"}})
+		out.append({"id": "pickup", "label": Strings.t("plan.keycard"), "icon": "key", "action": {"type": "pickup"}})
 	if tile == "T" and not has_acq:
-		out.append({"id": "acquire", "label": "TAKE TARGET", "icon": "gem", "action": {"type": "acquire"}})
+		out.append({"id": "acquire", "label": Strings.t("plan.take_target"), "icon": "gem", "action": {"type": "acquire"}})
 	for cd in mission.data.get("cameras", []):
 		if MissionSchema.panel_cells(cd).has(pos) and not disabled_cams.has(str(cd["id"])):
-			out.append({"id": "disable_" + str(cd["id"]), "label": "DISABLE %s" % str(cd["id"]).to_upper(), "icon": "camera", "action": {"type": "disable", "camera": str(cd["id"])}})
+			out.append({"id": "disable_" + str(cd["id"]), "label": Strings.t("plan.disable_s") % str(cd["id"]).to_upper(), "icon": "camera", "action": {"type": "disable", "camera": str(cd["id"])}})
 	if tile == "X" and not has_exit:
-		out.append({"id": "exit", "label": "EXIT", "icon": "exit", "action": {"type": "exit"}})
+		out.append({"id": "exit", "label": Strings.t("plan.exit"), "icon": "exit", "action": {"type": "exit"}})
 	return out
 
 ## Ticks the plan so far will take (one per primitive step), and the tick at which each action starts.
@@ -113,11 +114,11 @@ func action_start_ticks() -> Array:
 ## refused (plan unchanged) if it would leave an illegal step. Returns "" on success.
 func try_remove(index: int) -> String:
 	if index < 0 or index >= actions.size():
-		return "No such step."
+		return Strings.t("plan.no_such_step")
 	var candidate := actions.duplicate(true)
 	candidate.remove_at(index)
 	if not PlanValidator.hard_errors(mission, Plan.from_variant(candidate)).is_empty():
-		return "Later steps depend on this one. Undo from the end instead."
+		return Strings.t("plan.later_steps_depend_on")
 	actions = candidate
 	redo_stack.clear()
 	return ""
@@ -132,24 +133,24 @@ func to_draft() -> Dictionary:
 func draft_errors(d: Variant) -> Array:
 	var errs: Array = []
 	if not (d is Dictionary):
-		return [{"code": "E_DRAFT_TYPE", "path": "", "message": "The saved plan is malformed."}]
+		return [{"code": "E_DRAFT_TYPE", "path": "", "message": Strings.t("plan.the_saved_plan_is")}]
 	var acts: Variant = d.get("actions")
 	if not (acts is Array):
-		return [{"code": "E_DRAFT_TYPE", "path": "actions", "message": "The saved plan has no step list."}]
+		return [{"code": "E_DRAFT_TYPE", "path": "actions", "message": Strings.t("plan.the_saved_plan_has")}]
 	if acts.size() > PlanValidator.MAX_ACTIONS:
-		return [{"code": "E_PLAN_TOO_LONG", "path": "actions", "message": "The saved plan is too long."}]
+		return [{"code": "E_PLAN_TOO_LONG", "path": "actions", "message": Strings.t("plan.the_saved_plan_is2")}]
 	for i in acts.size():
 		if not (acts[i] is Dictionary):
-			return [{"code": "E_ACTION_TYPE", "path": "actions[%d]" % i, "message": "The saved plan contains a malformed step."}]
+			return [{"code": "E_ACTION_TYPE", "path": "actions[%d]" % i, "message": Strings.t("plan.the_saved_plan_contains")}]
 	var rev: Variant = d.get("revealed", [])
 	if not (rev is Array):
-		errs.append({"code": "E_DRAFT_TYPE", "path": "revealed", "message": "The saved intelligence list is malformed."})
+		errs.append({"code": "E_DRAFT_TYPE", "path": "revealed", "message": Strings.t("plan.the_saved_intelligence_list")})
 	else:
 		for i in rev.size():
 			if not (rev[i] is String) or _item(rev[i]) == null:
-				errs.append({"code": "E_DRAFT_INTEL", "path": "revealed[%d]" % i, "message": "The saved plan refers to unknown intelligence."})
+				errs.append({"code": "E_DRAFT_INTEL", "path": "revealed[%d]" % i, "message": Strings.t("plan.the_saved_plan_refers")})
 	if d.has("intel_left") and MissionSchema.as_int(d["intel_left"]) == null:
-		errs.append({"code": "E_DRAFT_TYPE", "path": "intel_left", "message": "The saved intelligence budget is malformed."})
+		errs.append({"code": "E_DRAFT_TYPE", "path": "intel_left", "message": Strings.t("plan.the_saved_intelligence_budget")})
 	errs.append_array(PlanValidator.hard_errors(mission, Plan.from_variant(acts)))
 	return errs
 
@@ -250,13 +251,13 @@ func run() -> Dictionary:
 ## Human-readable one-line description of an action, for the plan list.
 static func describe(a: Dictionary) -> String:
 	match a["type"]:
-		"move_to": return "Move to (%d, %d)" % [a["cell"][0], a["cell"][1]]
-		"wait": return "Wait %d tick%s" % [a["ticks"], "" if int(a["ticks"]) == 1 else "s"]
-		"acquire": return "Take the target"
-		"pickup": return "Pick up keycard"
-		"disable": return "Disable camera %s" % a["camera"]
-		"throw": return "Throw noisemaker at (%d, %d)" % [a["cell"][0], a["cell"][1]]
-		"exit": return "Exit"
+		"move_to": return Strings.t("plan.move_to_d_d") % [a["cell"][0], a["cell"][1]]
+		"wait": return Strings.n("plan.wait", int(a["ticks"]))
+		"acquire": return Strings.t("plan.take_the_target")
+		"pickup": return Strings.t("plan.pick_up_keycard")
+		"disable": return Strings.t("plan.disable_camera_s") % a["camera"]
+		"throw": return Strings.t("plan.throw_noisemaker_at_d") % [a["cell"][0], a["cell"][1]]
+		"exit": return Strings.t("plan.exit2")
 	return str(a)
 
 # ---------- intelligence (GDD §9) ----------
@@ -278,11 +279,11 @@ func _item(id: String) -> Variant:
 func try_reveal(item_id: String) -> String:
 	var it: Variant = _item(item_id)
 	if it == null:
-		return "Unknown intelligence item."
+		return Strings.t("plan.unknown_intelligence_item")
 	if revealed.has(item_id):
-		return "Already investigated."
+		return Strings.t("plan.already_investigated")
 	if int(it["cost"]) > intel_left:
-		return "Not enough intelligence points (need %d, have %d)." % [it["cost"], intel_left]
+		return Strings.t("plan.not_enough_intelligence_points") % [it["cost"], intel_left]
 	intel_left -= int(it["cost"])
 	revealed[item_id] = true
 	return ""

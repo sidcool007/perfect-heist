@@ -1,5 +1,6 @@
 ## Tutorial: first-mission coaching as a PURE function of the plan state (so it cannot drift out of sync with what the player did).
 extends RefCounted
+const Strings = preload("res://src/app/strings.gd")
 
 const MISSION_ID := "m1_gallery"
 const TOTAL := 5
@@ -17,14 +18,14 @@ static func step(mission_id: String, actions: Array, scrubbed: bool, enabled: bo
 			"acquire": has_acquire = true
 			"exit": has_exit = true
 	if not scrubbed and not has_move:
-		return _s(0, "Drag the slider to watch the guard's patrol. The tinted area is what the guard can see.")
+		return _s(0, Strings.t("tutorial.step1"))
 	if not has_move:
-		return _s(1, "Tap a floor cell to plan a move. Hold to preview the route before you let go.")
+		return _s(1, Strings.t("tutorial.step2"))
 	if not has_acquire:
-		return _s(2, "Route to the $ target, then press Take target in the toolbar.")
+		return _s(2, Strings.t("tutorial.step3"))
 	if not has_exit:
-		return _s(3, "Now route to EXIT and press Exit. Stay out of the guard's cone at every step!")
-	return _s(4, "Plan complete. Press EXECUTE and watch it run. Unseen = more stars.")
+		return _s(3, Strings.t("tutorial.step4"))
+	return _s(4, Strings.t("tutorial.step5"))
 
 static func _s(i: int, text: String) -> Dictionary:
 	return {"index": i, "total": TOTAL, "text": "%d/%d  %s" % [i + 1, TOTAL, text]}

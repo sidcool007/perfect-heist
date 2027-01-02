@@ -9,6 +9,7 @@
 ##  * Older supported versions are upgraded by explicit migration functions.
 ##  * Each section (missions, drafts, settings) is validated independently; one bad section does not discard the others.
 extends RefCounted
+const Strings = preload("res://src/app/strings.gd")
 
 const FS = preload("res://src/app/fs.gd")
 const VERSION := 2
@@ -57,19 +58,19 @@ static func parse_text(text: Variant) -> Variant:
 static func inspect(parsed: Variant) -> Dictionary:
 	var out := {"status": "invalid", "data": fresh(), "issues": [], "version": 0}
 	if not (parsed is Dictionary):
-		out["issues"].append(_issue("E_SAVE_NOT_OBJECT", "", "The save file is not a JSON object."))
+		out["issues"].append(_issue("E_SAVE_NOT_OBJECT", "", Strings.t("save.the_save_file_is")))
 		return out
 	if not parsed.has("version") or not _is_int(parsed["version"]):
-		out["issues"].append(_issue("E_SAVE_NO_VERSION", "version", "The save file has no valid version number."))
+		out["issues"].append(_issue("E_SAVE_NO_VERSION", "version", Strings.t("save.the_save_file_has")))
 		return out
 	var v := int(parsed["version"])
 	out["version"] = v
 	if v > VERSION:
 		out["status"] = "future"
-		out["issues"].append(_issue("E_SAVE_FUTURE", "version", "This save was written by a newer version of the game."))
+		out["issues"].append(_issue("E_SAVE_FUTURE", "version", Strings.t("save.this_save_was_written")))
 		return out
 	if v < 1:
-		out["issues"].append(_issue("E_SAVE_BAD_VERSION", "version", "Unsupported save version %d." % v))
+		out["issues"].append(_issue("E_SAVE_BAD_VERSION", "version", Strings.t("save.unsupported_save_version_d") % v))
 		return out
 	var d: Dictionary = parsed.duplicate(true)
 	while v < VERSION:   # explicit, ordered migrations
@@ -101,15 +102,15 @@ static func _clean_missions(raw: Variant) -> Dictionary:
 	var out := {}
 	var issues := []
 	if not (raw is Dictionary):
-		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "missions", "Mission progress was not an object and was reset.")]}
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "missions", Strings.t("save.mission_progress_was_not"))]}
 	for id in raw:
 		var e: Variant = raw[id]
 		var p := "missions.%s" % id
 		if not (id is String) or not (e is Dictionary):
-			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Progress entry is malformed and was dropped."))
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, Strings.t("save.progress_entry_is_malformed")))
 			continue
 		if not _is_int(e.get("stars", null)) or not _is_int(e.get("best_ticks", null)) or int(e["stars"]) < 0 or int(e["stars"]) > 3 or int(e["best_ticks"]) < 0:
-			issues.append(_issue("E_SAVE_ENTRY_VALUE", p, "Progress entry has out-of-range values and was dropped."))
+			issues.append(_issue("E_SAVE_ENTRY_VALUE", p, Strings.t("save.progress_entry_has_out")))
 			continue
 		var ch := []
 		var rawc: Variant = e.get("challenges", [])
@@ -118,7 +119,7 @@ static func _clean_missions(raw: Variant) -> Dictionary:
 				if c is String and not ch.has(c):
 					ch.append(c)
 		elif e.has("challenges"):
-			issues.append(_issue("E_SAVE_ENTRY_VALUE", p + ".challenges", "Completed-challenge list was invalid and was reset."))
+			issues.append(_issue("E_SAVE_ENTRY_VALUE", p + ".challenges", Strings.t("save.completed_challenge_list_was")))
 		out[id] = {"stars": int(e["stars"]), "best_ticks": int(e["best_ticks"]), "challenges": ch}
 	return {"value": out, "issues": issues}
 
@@ -126,12 +127,12 @@ static func _clean_drafts(raw: Variant) -> Dictionary:
 	var out := {}
 	var issues := []
 	if not (raw is Dictionary):
-		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "drafts", "Saved plans were not an object and were reset.")]}
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "drafts", Strings.t("save.saved_plans_were_not"))]}
 	for id in raw:
 		var e: Variant = raw[id]
 		var p := "drafts.%s" % id
 		if not (id is String) or not (e is Dictionary) or not (e.get("actions") is Array) or e["actions"].size() > 500:
-			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Saved plan is malformed and was dropped."))
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, Strings.t("save.saved_plan_is_malformed")))
 			continue
 		var ok := true
 		for a in e["actions"]:
@@ -139,7 +140,7 @@ static func _clean_drafts(raw: Variant) -> Dictionary:
 				ok = false
 		var rev: Variant = e.get("revealed", [])
 		if not ok or not (rev is Array):
-			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, "Saved plan has malformed steps and was dropped."))
+			issues.append(_issue("E_SAVE_ENTRY_TYPE", p, Strings.t("save.saved_plan_has_malformed")))
 			continue
 		var rev_clean := []
 		for r in rev:
@@ -152,56 +153,56 @@ static func _clean_settings(raw: Variant) -> Dictionary:
 	var out := default_settings()
 	var issues := []
 	if not (raw is Dictionary):
-		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "settings", "Settings were not an object and were reset.")]}
+		return {"value": out, "issues": [_issue("E_SAVE_SECTION_TYPE", "settings", Strings.t("save.settings_were_not_an"))]}
 	var s: Variant = raw.get("ui_scale", null)
 	if s != null:
 		if (s is float or s is int) and float(s) >= 0.8 and float(s) <= 1.5:
 			out["ui_scale"] = float(s)
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.ui_scale", "Interface size was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.ui_scale", Strings.t("save.interface_size_was_invalid")))
 	var sp: Variant = raw.get("speed", null)
 	if sp != null:
 		if (sp is float or sp is int) and [1.0, 2.0, 4.0].has(float(sp)):
 			out["speed"] = float(sp)
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.speed", "Playback speed was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.speed", Strings.t("save.playback_speed_was_invalid")))
 	var so: Variant = raw.get("sound", null)
 	if so != null:
 		if so is bool:
 			out["sound"] = so
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.sound", "Sound setting was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.sound", Strings.t("save.sound_setting_was_invalid")))
 	var mu: Variant = raw.get("music", null)
 	if mu != null:
 		if mu is bool:
 			out["music"] = mu
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.music", "Music setting was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.music", Strings.t("save.music_setting_was_invalid")))
 	var tu: Variant = raw.get("tutorial", null)
 	if tu != null:
 		if tu is bool:
 			out["tutorial"] = tu
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.tutorial", "Tutorial setting was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.tutorial", Strings.t("save.tutorial_setting_was_invalid")))
 	for key in BOOL_SETTINGS:   # spec A14: vision cones, guard paths, tick labels, contrast, colour-independent markers, haptics
 		var bv: Variant = raw.get(key, null)
 		if bv != null:
 			if bv is bool:
 				out[key] = bv
 			else:
-				issues.append(_issue("E_SAVE_SETTING", "settings." + key, "Setting '%s' was invalid and was reset." % key))
+				issues.append(_issue("E_SAVE_SETTING", "settings." + key, Strings.t("save.setting_s_was_invalid") % key))
 	var vol: Variant = raw.get("volume", null)
 	if vol != null:
 		if (vol is float or vol is int) and float(vol) >= 0.0 and float(vol) <= 1.0:
 			out["volume"] = float(vol)
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.volume", "Volume was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.volume", Strings.t("save.volume_was_invalid_and")))
 	var rm: Variant = raw.get("reduce_motion", null)
 	if rm != null:
 		if rm is bool:
 			out["reduce_motion"] = rm
 		else:
-			issues.append(_issue("E_SAVE_SETTING", "settings.reduce_motion", "Reduce-motion setting was invalid and was reset."))
+			issues.append(_issue("E_SAVE_SETTING", "settings.reduce_motion", Strings.t("save.reduce_motion_setting_was")))
 	return {"value": out, "issues": issues}
 
 # ---------- load ----------
@@ -240,7 +241,7 @@ func _lock_future(info: Dictionary) -> String:
 	data = fresh()
 	load_issues = info["issues"]
 	recovered_from = "future_locked"
-	last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": "Your save was made by a newer version of the game. Progress will not be saved until you update."}
+	last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": Strings.t("save.your_save_was_made")}
 	return "future_locked"
 
 # ---------- save ----------
@@ -255,7 +256,7 @@ func _fail(code: String, msg: String) -> bool:
 ## Atomic, verified save. Returns true only when the new data is committed AND read back identically.
 func save() -> bool:
 	if locked_future:
-		last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": "Your save was made by a newer version of the game. Progress will not be saved until you update."}
+		last_error = {"code": "E_SAVE_FUTURE_LOCKED", "message": Strings.t("save.your_save_was_made")}
 		last_result = {"ok": false, "stage": "locked", "message": last_error["message"]}
 		return false
 	var text := JSON.stringify(data, " ")
@@ -263,16 +264,16 @@ func save() -> bool:
 	var parsed: Variant = JSON.parse_string(text)
 	var chk: Dictionary = inspect(parsed) if parsed is Dictionary else {"status": "bad", "issues": []}
 	if chk["status"] != "ok" or not chk["issues"].is_empty():   # any issue means a reload would silently change the data
-		return _fail("E_SAVE_INVALID", "Your progress could not be prepared for saving. Nothing was written; please retry.")
+		return _fail("E_SAVE_INVALID", Strings.t("save.your_progress_could_not"))
 	var tmp := path + ".tmp"
 	# 1. write the new data beside the primary and verify it byte-for-byte
 	var e: int = fs.write_text(tmp, text)
 	if e != OK:
 		fs.remove(tmp)
-		return _fail("E_SAVE_WRITE", "Could not write your progress (error %d). Free some storage space and retry." % e)
+		return _fail("E_SAVE_WRITE", Strings.t("save.could_not_write_your") % e)
 	if fs.read_text(tmp) != text:
 		fs.remove(tmp)
-		return _fail("E_SAVE_VERIFY", "Your progress did not save correctly. Please retry.")
+		return _fail("E_SAVE_VERIFY", Strings.t("save.your_progress_did_not"))
 	# 2. rotate the backup, but only from a primary that is FULLY valid and unchanged by sanitising
 	if fs.exists(path):
 		var cur: Variant = fs.read_text(path)
@@ -288,19 +289,19 @@ func save() -> bool:
 		elif ins["status"] == "future":
 			fs.remove(tmp)
 			locked_future = true
-			return _fail("E_SAVE_FUTURE_LOCKED", "A save from a newer game version appeared on disk; it was left untouched.")
+			return _fail("E_SAVE_FUTURE_LOCKED", Strings.t("save.a_save_from_a"))
 		else:
 			_quarantine(cur)   # keep an unreadable primary for manual recovery instead of silently overwriting it
 	# 3. commit: rename over the primary. On failure the primary is left exactly as it was (never deleted).
 	var re: int = fs.rename(tmp, path)
 	if re != OK:
 		fs.remove(tmp)
-		return _fail("E_SAVE_RENAME", "Could not finish saving (error %d). Your previous progress is safe. Please retry." % re)
+		return _fail("E_SAVE_RENAME", Strings.t("save.could_not_finish_saving") % re)
 	if fs.read_text(path) != text:
-		return _fail("E_SAVE_VERIFY", "Your progress did not save correctly. Please retry.")
+		return _fail("E_SAVE_VERIFY", Strings.t("save.your_progress_did_not"))
 	dirty = false
 	last_error = {}
-	last_result = {"ok": true, "stage": "done", "message": "Progress saved"}
+	last_result = {"ok": true, "stage": "done", "message": Strings.t("ui.progress_saved")}
 	return true
 
 func _quarantine(content: Variant) -> void:

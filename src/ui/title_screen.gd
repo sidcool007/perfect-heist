@@ -1,6 +1,7 @@
 ## TitleScreen: the portrait main menu (spec A3). Logo, tagline, hero art (~1/3 of the height), one primary CTA
 ## (CONTINUE / NEW GAME) and Campaign / Challenges / Settings. No shop, energy, daily gate or ads.
 extends Control
+const Strings = preload("res://src/app/strings.gd")
 const Style = preload("res://src/ui/style.gd")
 const Art = preload("res://src/ui/art.gd")
 
@@ -96,7 +97,7 @@ func _ready() -> void:
 	logo.add_theme_constant_override("line_separation", -14)
 	v.add_child(logo)
 	var tag := Label.new()
-	tag.text = "Plan. Outsmart. Execute."
+	tag.text = Strings.t("title.plan_outsmart_execute")
 	tag.add_theme_color_override("font_color", Style.TEXT_DIM)
 	v.add_child(tag)
 	hero = Hero.new()
@@ -105,19 +106,19 @@ func _ready() -> void:
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero.clip_contents = true
 	v.add_child(hero)
-	play_btn = _btn("CONTINUE", "play", "Primary", 56)
+	play_btn = _btn(Strings.t("ui.continue"), "play", "Primary", 56)
 	play_btn.name = "PlayButton"
 	play_btn.pressed.connect(func(): play_pressed.emit())
 	v.add_child(play_btn)
-	campaign_btn = _btn("Campaign", "map", "", 52)
+	campaign_btn = _btn(Strings.t("campaign.campaign"), "map", "", 52)
 	campaign_btn.name = "CampaignButton"
 	campaign_btn.pressed.connect(func(): campaign_pressed.emit())
 	v.add_child(campaign_btn)
-	challenges_btn = _btn("Challenges", "trophy", "", 52)
+	challenges_btn = _btn(Strings.t("ui.challenges"), "trophy", "", 52)
 	challenges_btn.name = "ChallengesButton"
 	challenges_btn.pressed.connect(func(): challenges_pressed.emit())
 	v.add_child(challenges_btn)
-	settings_btn = _btn("Settings", "sliders", "", 52)
+	settings_btn = _btn(Strings.t("ui.settings"), "sliders", "", 52)
 	settings_btn.name = "SettingsButton"
 	settings_btn.pressed.connect(func(): settings_pressed.emit())
 	v.add_child(settings_btn)
@@ -158,7 +159,7 @@ func _notification(what: int) -> void:
 		_fit()
 
 func set_continue(has_progress: bool, label: String) -> void:
-	play_btn.text = label if has_progress else "NEW GAME"
+	play_btn.text = label if has_progress else Strings.t("title.new_game")
 
 func set_summary(text: String, version: String) -> void:
 	status_label.text = text

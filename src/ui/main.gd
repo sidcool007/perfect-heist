@@ -2,6 +2,7 @@
 ## Planner and the authoritative Executor; it never simulates anything itself.
 extends Control
 
+const Strings = preload("res://src/app/strings.gd")
 const Mission = preload("res://src/sim/mission.gd")
 const Planner = preload("res://src/app/planner.gd")
 const Preview = preload("res://src/app/preview.gd")
@@ -19,12 +20,12 @@ const MapThumb = preload("res://src/ui/map_thumb.gd")
 const Challenges = preload("res://src/sim/challenges.gd")
 const EventMarks = preload("res://src/ui/event_marks.gd")
 
-const VERSION_NAME := "0.11.0"
+const VERSION_NAME := "0.11.1"
 const MISSIONS := ["m1_gallery", "m1b_archive", "m2_back_office", "m4_loading_dock", "m3_vault", "m8_night_gallery", "m9_control_room", "m5_penthouse", "m10_loading_bay", "m6_server_farm", "m7_rooftop", "m11_finale"]
 const CHAPTERS := [
-	{"n": 1, "name": "Training", "theme": "Movement, timing, patrols, keycards."},
-	{"n": 2, "name": "Advanced", "theme": "Cameras, distractions and several guards."},
-	{"n": 3, "name": "Master Heists", "theme": "Everything at once. Plan the whole job."},
+	{"n": 1, "name_key": "chapter.1.name", "theme_key": "chapter.1.theme"},
+	{"n": 2, "name_key": "chapter.2.name", "theme_key": "chapter.2.theme"},
+	{"n": 3, "name_key": "chapter.3.name", "theme_key": "chapter.3.theme"},
 ]
 const PREVIEW_MAX := 90
 const BTN_H := 52          # touch height in dp (floor 48; primary controls 52-56)
@@ -46,7 +47,8 @@ const C_ACCENT_HOVER := Style.AMBER_HI
 const MAX_SCALE := 1.2
 const EDGE := 8            # minimum screen-edge margin (safe-area insets are added on top)
 
-const HELP_TEXT := "[b]Goal[/b]  Take the target and leave through the exit without being seen.\n\n[b]Plan, then watch[/b]  Drag the timeline to study where guards and cameras will be at each tick. Tap the map to add moves. Use WAIT for waits and NOISE for a distraction; KEYCARD, TAKE TARGET, DISABLE and EXIT appear when you stand where they work. Press EXECUTE and watch the plan run. Nothing is random: the same plan always gives the same result.\n\n[b]Guards[/b] (red) watch the red cone; [b]cameras[/b] (blue) watch the blue cone. Walls and doors block sight. A full suspicion meter ends the mission. ! means a guard is staring at you; ? means one is going to look where it last saw you.\n\n[b]Stars[/b]  1 star: finish. 2 stars: never be seen. 3 stars: never be seen and finish within the par time. Optional challenges never change stars.\n\n[b]Map controls[/b]  Pinch or use + / - to zoom for precise taps, drag to pan, the fit button resets the view.\n\n[b]When it goes wrong[/b]  The debrief names the event that broke the plan and gives one suggestion; the event log lets you watch each moment."
+static func help_text() -> String:
+	return Strings.t("help.body")
 
 enum Mode { MENU, PLAN, RUN, RESULT }
 const PAGE_PARENT := {"settings_gameplay": "settings", "settings_display": "settings", "settings_audio": "settings", "settings_access": "settings", "settings_data": "settings", "settings_about": "settings"}
@@ -352,8 +354,8 @@ func _build_menu(parent: Control) -> void:
 	title = TitleScreen.new()
 	title.play_pressed.connect(func(): play("click"); _on_play())
 	title.campaign_pressed.connect(func(): play("click"); show_campaign())
-	title.challenges_pressed.connect(func(): play("click"); _show_page("challenges", "Challenges"))
-	title.settings_pressed.connect(func(): play("click"); _show_page("settings", "Settings"))
+	title.challenges_pressed.connect(func(): play("click"); _show_page("challenges", Strings.t("ui.challenges")))
+	title.settings_pressed.connect(func(): play("click"); _show_page("settings", Strings.t("ui.settings")))
 	menu.add_child(title)
 	menu_list = cases.list
 
@@ -369,7 +371,7 @@ func _build_game(parent: Control) -> void:
 	top_bar.custom_minimum_size = Vector2(0, TOP_H)
 	top_bar.add_theme_constant_override("separation", 4)
 	g.add_child(top_bar)
-	back_btn = _ibtn("back", "Back", func(): _go_back())
+	back_btn = _ibtn("back", Strings.t("ui.back"), func(): _go_back())
 	back_btn.theme_type_variation = "Ghost"
 	top_bar.add_child(back_btn)
 	title_label = _label("")
@@ -385,7 +387,7 @@ func _build_game(parent: Control) -> void:
 	tick_chip.add_theme_color_override("font_color", Style.TEXT_DIM)
 	tick_chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top_bar.add_child(tick_chip)
-	brief_btn = _ibtn("brief", "Briefing, intel and challenges", func(): _show_page("briefing", "Briefing"))
+	brief_btn = _ibtn("brief", Strings.t("ui.briefing_intel_and_challenges"), func(): _show_page("briefing", Strings.t("ui.briefing")))
 	brief_btn.theme_type_variation = "Ghost"
 	top_bar.add_child(brief_btn)
 	# tutorial coaching row (persistent while a step applies)
@@ -417,9 +419,9 @@ func _build_game(parent: Control) -> void:
 	zoom_box.offset_right = -4
 	zoom_box.add_theme_constant_override("separation", 4)
 	map_region.add_child(zoom_box)
-	zoom_box.add_child(_ibtn("plus", "Zoom in", func(): board.zoom_at(board.size / 2.0, 1.35)))
-	zoom_box.add_child(_ibtn("minus", "Zoom out", func(): board.zoom_at(board.size / 2.0, 1.0 / 1.35)))
-	zoom_box.add_child(_ibtn("fit", "Reset view: fit the whole map", func(): board.reset_view()))
+	zoom_box.add_child(_ibtn("plus", Strings.t("ui.zoom_in"), func(): board.zoom_at(board.size / 2.0, 1.35)))
+	zoom_box.add_child(_ibtn("minus", Strings.t("ui.zoom_out"), func(): board.zoom_at(board.size / 2.0, 1.0 / 1.35)))
+	zoom_box.add_child(_ibtn("fit", Strings.t("ui.reset_view_fit_the"), func(): board.reset_view()))
 	toast = PanelContainer.new()
 	toast.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	toast.offset_left = 8
@@ -451,7 +453,7 @@ func _build_game(parent: Control) -> void:
 	route_chip.custom_minimum_size = Vector2(60, 0)
 	route_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.add_child(route_chip)
-	legend_btn = _cbtn("Legend", "help", func(): _show_page("legend", "Legend"), 0)
+	legend_btn = _cbtn(Strings.t("ui.legend"), "help", func(): _show_page("legend", Strings.t("ui.legend")), 0)
 	legend_btn.theme_type_variation = "Ghost"
 	legend_btn.custom_minimum_size = Vector2(96, 48)
 	strip.add_child(legend_btn)
@@ -459,7 +461,7 @@ func _build_game(parent: Control) -> void:
 	var sr := HBoxContainer.new()
 	scrub_row = sr
 	g.add_child(sr)
-	var tl := _label("Timeline")
+	var tl := _label(Strings.t("ui.timeline"))
 	tl.add_theme_font_size_override("font_size", 13)
 	tl.add_theme_color_override("font_color", Style.TEXT_DIM)
 	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -497,16 +499,16 @@ func _build_game(parent: Control) -> void:
 	plan_strip = HBoxContainer.new()
 	plan_strip.add_theme_constant_override("separation", 6)
 	g.add_child(plan_strip)
-	actions_btn = _cbtn("Actions (0)", "list", func(): _refresh_steps(); _show_page("actions", "Action list"), 0)
+	actions_btn = _cbtn(Strings.t("ui.actions_0"), "list", func(): _refresh_steps(); _show_page("actions", Strings.t("ui.action_list")), 0)
 	actions_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	plan_strip.add_child(actions_btn)
-	undo_btn = _ibtn("undo", "Undo", func(): _do_undo())
+	undo_btn = _ibtn("undo", Strings.t("ui.undo"), func(): _do_undo())
 	plan_strip.add_child(undo_btn)
-	redo_btn = _ibtn("redo", "Redo", func(): _do_redo())
+	redo_btn = _ibtn("redo", Strings.t("ui.redo"), func(): _do_redo())
 	plan_strip.add_child(redo_btn)
-	clear_btn = _ibtn("trash", "Clear plan", func(): _confirm_clear(), 48, Color("ff8a90"))
+	clear_btn = _ibtn("trash", Strings.t("ui.clear_plan"), func(): _confirm_clear(), 48, Color("ff8a90"))
 	plan_strip.add_child(clear_btn)
-	exec_btn = _cbtn("EXECUTE", "play", func(): _execute(), 0, true)
+	exec_btn = _cbtn(Strings.t("ui.execute"), "play", func(): _execute(), 0, true)
 	exec_btn.name = "ExecuteButton"
 	exec_btn.custom_minimum_size = Vector2(0, 52)
 	g.add_child(exec_btn)
@@ -518,14 +520,14 @@ func _build_game(parent: Control) -> void:
 	rrow.add_theme_constant_override("h_separation", 6)
 	rrow.add_theme_constant_override("v_separation", 6)
 	run_panel.add_child(rrow)
-	rrow.add_child(_ibtn("step_back", "Step back one tick", _step_back))
-	pause_btn = _ibtn("pause", "Pause or resume", func(): paused = not paused, 56, Style.AMBER)
+	rrow.add_child(_ibtn("step_back", Strings.t("ui.step_back_one_tick"), _step_back))
+	pause_btn = _ibtn("pause", Strings.t("ui.pause_or_resume"), func(): paused = not paused, 56, Style.AMBER)
 	rrow.add_child(pause_btn)
-	rrow.add_child(_ibtn("step_fwd", "Step forward one tick", _step_once))
+	rrow.add_child(_ibtn("step_fwd", Strings.t("ui.step_forward_one_tick"), _step_once))
 	speed_btn = _btn("2x", func(): _cycle_speed(), 56)
 	speed_btn.add_theme_font_override("font", Style.font("bold"))
 	rrow.add_child(speed_btn)
-	log_btn = _cbtn("EVENT LOG", "list", func(): _show_page("event_log", "Event log"), 0)
+	log_btn = _cbtn(Strings.t("ui.event_log"), "list", func(): _show_page("event_log", Strings.t("ui.event_log2")), 0)
 	rrow.add_child(log_btn)
 	var srow := HBoxContainer.new()
 	run_panel.add_child(srow)
@@ -553,9 +555,9 @@ func _build_game(parent: Control) -> void:
 	filter_row.add_theme_constant_override("h_separation", 6)
 	filter_row.add_theme_constant_override("v_separation", 6)
 	run_panel.add_child(filter_row)
-	for f in [["sighted", "Sighted", "eye"], ["detected", "Detected", "warning"], ["noise", "Noise", "noise"], ["camera", "Camera", "camera"], ["objective", "Objective", "flag"]]:
+	for f in [["sighted", Strings.t("ui.sighted"), "eye"], ["detected", Strings.t("ui.detected"), "warning"], ["noise", Strings.t("ui.noise"), "noise"], ["camera", Strings.t("ui.camera"), "camera"], ["objective", Strings.t("ui.objective"), "flag"]]:
 		filter_row.add_child(_filter_chip(f[0], f[1], f[2]))
-	result_btn = _cbtn("Debrief", "flag", func(): _show_page("debrief", "Debrief"), 0)
+	result_btn = _cbtn(Strings.t("ui.debrief"), "flag", func(): _show_page("debrief", Strings.t("ui.debrief")), 0)
 	result_btn.visible = false
 	run_panel.add_child(result_btn)
 
@@ -590,7 +592,7 @@ func _build_sheets(parent: Control) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 4)
 	v.add_child(head)
-	sheet_back = _ibtn("back", "Back", func(): _go_back())
+	sheet_back = _ibtn("back", Strings.t("ui.back"), func(): _go_back())
 	sheet_back.theme_type_variation = "Ghost"
 	head.add_child(sheet_back)
 	sheet_title = _label("")
@@ -646,7 +648,7 @@ func _build_briefing_page(body: Control) -> void:
 	var pg := _page(body, "briefing")
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	for tdef in [["briefing", "BRIEFING"], ["intel", "INTEL"], ["challenges", "CHALLENGES"]]:
+	for tdef in [["briefing", Strings.t("ui.briefing2")], ["intel", Strings.t("ui.intel")], ["challenges", Strings.t("ui.challenges2")]]:
 		var key: String = tdef[0]
 		var tb := _btn(tdef[1], func(): _set_brief_tab(key), 0)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -672,7 +674,7 @@ func _build_briefing_page(body: Control) -> void:
 	star_rules = HBoxContainer.new()
 	star_rules.add_theme_constant_override("separation", 6)
 	p1.add_child(star_rules)
-	hint_btn = _btn("Show hint (spoils part of the puzzle)", func(): _reveal_hint(), 0)
+	hint_btn = _btn(Strings.t("ui.show_hint_spoils_part"), func(): _reveal_hint(), 0)
 	p1.add_child(hint_btn)
 	hint_label = _label("")
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -697,7 +699,7 @@ func _build_briefing_page(body: Control) -> void:
 	intel_pick = OptionButton.new()
 	intel_pick.custom_minimum_size = Vector2(0, BTN_H)
 	intel_row.add_child(intel_pick)
-	intel_row.add_child(_cbtn("INVESTIGATE", "eye", func(): _investigate(); _refresh_intel(), 0, true))
+	intel_row.add_child(_cbtn(Strings.t("ui.investigate"), "eye", func(): _investigate(); _refresh_intel(), 0, true))
 	# --- challenges pane
 	var p3 := VBoxContainer.new()
 	p3.add_theme_constant_override("separation", 8)
@@ -705,7 +707,7 @@ func _build_briefing_page(body: Control) -> void:
 	pg["content"].add_child(p3)
 	brief_panes["challenges"] = p3
 	challenge_list = p3
-	brief_cta = _cbtn("PLAN HEIST", "play", func(): _close_sheet(), 0, true)
+	brief_cta = _cbtn(Strings.t("ui.plan_heist"), "play", func(): _close_sheet(), 0, true)
 	pg["foot"].add_child(brief_cta)
 
 func _build_actions_page(body: Control) -> void:
@@ -725,15 +727,15 @@ func _build_actions_page(body: Control) -> void:
 	var r1 := HBoxContainer.new()
 	r1.add_theme_constant_override("separation", 6)
 	pg["foot"].add_child(r1)
-	r1.add_child(_cbtn("Undo", "undo", func(): _do_undo(); _refresh_steps(), 0))
-	r1.add_child(_cbtn("Redo", "redo", func(): _do_redo(); _refresh_steps(), 0))
-	r1.add_child(_cbtn("Remove", "close", func(): _remove_selected(), 0))
+	r1.add_child(_cbtn(Strings.t("ui.undo"), "undo", func(): _do_undo(); _refresh_steps(), 0))
+	r1.add_child(_cbtn(Strings.t("ui.redo"), "redo", func(): _do_redo(); _refresh_steps(), 0))
+	r1.add_child(_cbtn(Strings.t("ui.remove"), "close", func(): _remove_selected(), 0))
 	for b in r1.get_children():
 		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var clr := _btn("Clear plan", func(): _confirm_clear(), 0)
+	var clr := _btn(Strings.t("ui.clear_plan"), func(): _confirm_clear(), 0)
 	clr.theme_type_variation = "Danger"
 	pg["foot"].add_child(clr)
-	pg["foot"].add_child(_cbtn("EXECUTE PLAN", "play", func(): _close_sheet(); _execute(), 0, true))
+	pg["foot"].add_child(_cbtn(Strings.t("ui.execute_plan"), "play", func(): _close_sheet(); _execute(), 0, true))
 
 func _build_debrief_page(body: Control) -> void:
 	var pg := _page(body, "debrief")
@@ -761,7 +763,7 @@ func _build_debrief_page(body: Control) -> void:
 	deb_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pg["content"].add_child(deb_stats)
 	obj_box = deb_stats
-	deb_head = _label("WHAT HAPPENED")
+	deb_head = _label(Strings.t("ui.what_happened"))
 	Style.display(deb_head, 17, Style.TEXT)
 	pg["content"].add_child(deb_head)
 	detail = RichTextLabel.new()
@@ -782,7 +784,7 @@ func _build_debrief_page(body: Control) -> void:
 	pg["content"].add_child(deb_suggest)
 	var sgv := VBoxContainer.new()
 	deb_suggest.add_child(sgv)
-	var sgh := _label("SUGGESTION")
+	var sgh := _label(Strings.t("ui.suggestion"))
 	Style.display(sgh, 15, Style.AMBER)
 	sgv.add_child(sgh)
 	deb_suggest_label = _label("")
@@ -793,7 +795,7 @@ func _build_debrief_page(body: Control) -> void:
 	deb_btns.add_theme_constant_override("h_separation", 6)
 	deb_btns.add_theme_constant_override("v_separation", 6)
 	pg["foot"].add_child(deb_btns)
-	next_btn = _cbtn("NEXT MISSION", "play", func(): _close_sheet(); _next_mission(), 0, true)
+	next_btn = _cbtn(Strings.t("ui.next_mission"), "play", func(): _close_sheet(); _next_mission(), 0, true)
 	next_btn.name = "NextButton"
 
 func _build_log_page(body: Control) -> void:
@@ -802,7 +804,7 @@ func _build_log_page(body: Control) -> void:
 	log_chip_row.add_theme_constant_override("h_separation", 6)
 	log_chip_row.add_theme_constant_override("v_separation", 6)
 	pg["content"].add_child(log_chip_row)
-	for f in [["all", "All"], ["player", "Player actions"], ["guards", "Guards"], ["cameras", "Cameras"], ["detection", "Detection"], ["objectives", "Objectives"]]:
+	for f in [["all", Strings.t("ui.all")], ["player", Strings.t("ui.player_actions")], ["guards", Strings.t("ui.guards")], ["cameras", Strings.t("ui.cameras")], ["detection", Strings.t("ui.detection")], ["objectives", Strings.t("ui.objectives")]]:
 		var key: String = f[0]
 		var c := _btn(f[1], func(): log_filter = key; _refresh_event_log(), 0)
 		c.custom_minimum_size = Vector2(56, 48)
@@ -820,10 +822,10 @@ func _build_log_page(body: Control) -> void:
 
 func _build_challenges_page(body: Control) -> void:
 	var pg := _page(body, "challenges")
-	var h := _label("MASTERY CHALLENGES")
+	var h := _label(Strings.t("ui.mastery_challenges"))
 	Style.display(h, 16, Style.TEXT_DIM)
 	pg["content"].add_child(h)
-	var info := _label("Optional goals with their own records. They never change stars or unlock anything.")
+	var info := _label(Strings.t("ui.optional_goals_with_their"))
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size = Vector2(120, 0)
 	info.add_theme_font_size_override("font_size", 14)
@@ -836,9 +838,9 @@ func _build_challenges_page(body: Control) -> void:
 
 func _build_legend_page(body: Control) -> void:
 	var pg := _page(body, "legend")
-	for r in [["player", "You (the burglar)"], ["guard", "Guard: the red cone shows what it sees"], ["camera", "Camera: blue cone, turns on a cycle"], ["panel", "Camera panel: stand here to DISABLE a camera"],
-			["gem", "Target: TAKE TARGET when you stand on it"], ["key", "Keycard: pick it up to open the locked door"], ["door", "Door: blocks sight, always open"], ["locked", "Locked door: needs the keycard"],
-			["exit", "Exit: leave here once you hold the target"], ["entry", "Entry: where you start"]]:
+	for r in [["player", Strings.t("ui.you_the_burglar")], ["guard", Strings.t("ui.guard_the_red_cone")], ["camera", Strings.t("ui.camera_blue_cone_turns")], ["panel", Strings.t("ui.camera_panel_stand_here")],
+			["gem", Strings.t("ui.target_take_target_when")], ["key", Strings.t("ui.keycard_pick_it_up")], ["door", Strings.t("ui.door_blocks_sight_always")], ["locked", Strings.t("ui.locked_door_needs_the")],
+			["exit", Strings.t("ui.exit_leave_here_once")], ["entry", Strings.t("ui.entry_where_you_start")]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var tr := TextureRect.new()
@@ -852,7 +854,7 @@ func _build_legend_page(body: Control) -> void:
 		l.custom_minimum_size = Vector2(100, 0)
 		row.add_child(l)
 		pg["content"].add_child(row)
-	var more := _label("Route: a dashed cyan line with arrowheads. A red cross marks where your route would be caught. ! = a guard is staring at you; ? = a guard is going to look where it last saw you.")
+	var more := _label(Strings.t("ui.route_a_dashed_cyan"))
 	more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	more.custom_minimum_size = Vector2(120, 0)
 	more.add_theme_color_override("font_color", Style.TEXT_DIM)
@@ -865,7 +867,7 @@ func _build_help_page(body: Control) -> void:
 	help.fit_content = true
 	help.scroll_active = false
 	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	help.text = HELP_TEXT
+	help.text = help_text()
 	pg["content"].add_child(help)
 
 func _check(text: String, handler: Callable) -> CheckBox:
@@ -885,20 +887,20 @@ func _settings_entry(pg_content: Control, key: String, text: String, icon: Strin
 
 func _build_settings_pages(body: Control) -> void:
 	var pg := _page(body, "settings")
-	for e in [["settings_gameplay", "Gameplay", "gamepad"], ["settings_display", "Display", "display"], ["settings_audio", "Audio", "volume"], ["settings_access", "Accessibility", "person"], ["settings_data", "Data & Save", "database"], ["settings_about", "About", "info"]]:
+	for e in [["settings_gameplay", Strings.t("ui.gameplay"), "gamepad"], ["settings_display", Strings.t("ui.display"), "display"], ["settings_audio", Strings.t("ui.audio"), "volume"], ["settings_access", Strings.t("ui.accessibility"), "person"], ["settings_data", Strings.t("ui.data_save"), "database"], ["settings_about", Strings.t("ui.about"), "info"]]:
 		_settings_entry(pg["content"], e[0], e[1], e[2])
 	# gameplay
 	pg = _page(body, "settings_gameplay")
 	var c: VBoxContainer = pg["content"]
-	vision_check = _check("Show vision cones", func(): _store_settings())
+	vision_check = _check(Strings.t("ui.show_vision_cones"), func(): _store_settings())
 	c.add_child(vision_check)
-	paths_check = _check("Show guard patrol paths", func(): _store_settings())
+	paths_check = _check(Strings.t("ui.show_guard_patrol_paths"), func(): _store_settings())
 	c.add_child(paths_check)
-	ticks_check = _check("Show route tick numbers", func(): _store_settings())
+	ticks_check = _check(Strings.t("ui.show_route_tick_numbers"), func(): _store_settings())
 	c.add_child(ticks_check)
-	tutorial_check = _check("Tutorial hints", func(): _store_settings(); _update_tutorial())
+	tutorial_check = _check(Strings.t("ui.tutorial_hints"), func(): _store_settings(); _update_tutorial())
 	c.add_child(tutorial_check)
-	c.add_child(_label("Default playback speed"))
+	c.add_child(_label(Strings.t("ui.default_playback_speed")))
 	speed_pick = OptionButton.new()
 	speed_pick.add_item("1x", 0)
 	speed_pick.add_item("2x", 1)
@@ -906,11 +908,11 @@ func _build_settings_pages(body: Control) -> void:
 	speed_pick.custom_minimum_size = Vector2(0, BTN_H)
 	speed_pick.item_selected.connect(func(_i): _store_settings())
 	c.add_child(speed_pick)
-	c.add_child(_cbtn("How to play", "help", func(): _show_page("help", "How to play"), 0))
+	c.add_child(_cbtn(Strings.t("ui.how_to_play"), "help", func(): _show_page("help", Strings.t("ui.how_to_play")), 0))
 	# display
 	pg = _page(body, "settings_display")
 	c = pg["content"]
-	c.add_child(_label("Interface size (80 - 120 %)"))
+	c.add_child(_label(Strings.t("ui.interface_size_80_120")))
 	scale_slider = HSlider.new()
 	scale_slider.min_value = 0.8
 	scale_slider.max_value = 1.2
@@ -920,16 +922,16 @@ func _build_settings_pages(body: Control) -> void:
 	scale_slider.value_changed.connect(func(v): _apply_scale(float(v)))        # live preview only
 	scale_slider.drag_ended.connect(func(_changed): _store_settings())         # saved when the drag ends
 	c.add_child(scale_slider)
-	motion_check = _check("Reduce motion", func(): _store_settings())
+	motion_check = _check(Strings.t("ui.reduce_motion"), func(): _store_settings())
 	c.add_child(motion_check)
 	# audio
 	pg = _page(body, "settings_audio")
 	c = pg["content"]
-	sound_check = _check("Sound effects", func(): _store_settings())
+	sound_check = _check(Strings.t("ui.sound_effects"), func(): _store_settings())
 	c.add_child(sound_check)
-	music_check = _check("Music", func(): _store_settings())
+	music_check = _check(Strings.t("ui.music"), func(): _store_settings())
 	c.add_child(music_check)
-	c.add_child(_label("Master volume"))
+	c.add_child(_label(Strings.t("ui.master_volume")))
 	volume_slider = HSlider.new()
 	volume_slider.min_value = 0.0
 	volume_slider.max_value = 1.0
@@ -939,16 +941,16 @@ func _build_settings_pages(body: Control) -> void:
 	volume_slider.value_changed.connect(func(v): _apply_volume(float(v)))
 	volume_slider.drag_ended.connect(func(_changed): _store_settings())
 	c.add_child(volume_slider)
-	haptics_check = _check("Haptics", func(): _store_settings())
+	haptics_check = _check(Strings.t("ui.haptics"), func(): _store_settings())
 	c.add_child(haptics_check)
 	# accessibility
 	pg = _page(body, "settings_access")
 	c = pg["content"]
-	contrast_check = _check("High contrast", func(): _store_settings())
+	contrast_check = _check(Strings.t("ui.high_contrast"), func(): _store_settings())
 	c.add_child(contrast_check)
-	markers_check = _check("Letter markers (G1, C1)", func(): _store_settings())
+	markers_check = _check(Strings.t("ui.letter_markers_g1_c1"), func(): _store_settings())
 	c.add_child(markers_check)
-	var ai := _label("Guards and cameras always differ in shape and icon as well as colour; these options add letters and stronger outlines.")
+	var ai := _label(Strings.t("ui.guards_and_cameras_always"))
 	ai.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ai.custom_minimum_size = Vector2(120, 0)
 	ai.add_theme_font_size_override("font_size", 14)
@@ -961,12 +963,12 @@ func _build_settings_pages(body: Control) -> void:
 	data_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	data_status.custom_minimum_size = Vector2(120, 0)
 	c.add_child(data_status)
-	data_retry = _cbtn("Retry save", "replay", func(): _save_now(); _update_save_ui(), 0)
+	data_retry = _cbtn(Strings.t("ui.retry_save"), "replay", func(): _save_now(); _update_save_ui(), 0)
 	c.add_child(data_retry)
-	var rs := _btn("Reset settings", func(): _confirm("Reset settings?", "All settings return to their defaults. Progress is kept.", "Reset settings", func(): save_mgr.data["settings"] = SaveManager.default_settings(); save_mgr.dirty = true; _save_now(); _apply_settings(true)), 0)
+	var rs := _btn(Strings.t("ui.reset_settings"), func(): _confirm(Strings.t("ui.reset_settings2"), Strings.t("ui.all_settings_return_to"), Strings.t("ui.reset_settings"), func(): save_mgr.data["settings"] = SaveManager.default_settings(); save_mgr.dirty = true; _save_now(); _apply_settings(true)), 0)
 	rs.theme_type_variation = "Danger"
 	c.add_child(rs)
-	var rp := _btn("Reset all progress", func(): _confirm("Reset all progress?", "Stars, best times, challenges and saved plans are deleted. This cannot be undone.", "Delete progress", func(): save_mgr.reset_progress(); _save_now(); _close_sheet(); show_title("")), 0)
+	var rp := _btn(Strings.t("ui.reset_all_progress"), func(): _confirm(Strings.t("ui.reset_all_progress2"), Strings.t("ui.stars_best_times_challenges"), Strings.t("ui.delete_progress"), func(): save_mgr.reset_progress(); _save_now(); _close_sheet(); show_title("")), 0)
 	rp.theme_type_variation = "Danger"
 	c.add_child(rp)
 	# about
@@ -977,7 +979,7 @@ func _build_settings_pages(body: Control) -> void:
 	about.fit_content = true
 	about.scroll_active = false
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	about.text = "[b]Perfect Heist[/b]\nVersion %s\n\nOffline, no ads, no purchases, no data collected, no permissions requested.\n\nFonts: Barlow and Bebas Neue (SIL Open Font License 1.1). Engine: Godot 4.3 (MIT). All art, sound and music are original and generated in code. See ASSETS.md for the full register." % VERSION_NAME
+	about.text = Strings.t("ui.perfect_heist_version_s") % VERSION_NAME
 	c.add_child(about)
 
 func _build_bottom_sheet(parent: Control) -> void:
@@ -1039,11 +1041,11 @@ func _build_save_banner(parent: Control) -> void:
 	save_banner_label.custom_minimum_size = Vector2(80, 0)
 	save_banner.custom_minimum_size = Vector2(0, 60)   # room for a wrapped two-line message and the 52 px Retry / Dismiss button
 	row.add_child(save_banner_label)
-	save_retry_btn = _btn("Retry", func(): _save_now(), 72)
+	save_retry_btn = _btn(Strings.t("ui.retry"), func(): _save_now(), 72)
 	save_retry_btn.custom_minimum_size.y = 48
 	save_retry_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(save_retry_btn)
-	save_dismiss_btn = _btn("Dismiss", func(): recovery_dismissed = true; _update_save_ui(), 88)
+	save_dismiss_btn = _btn(Strings.t("ui.dismiss"), func(): recovery_dismissed = true; _update_save_ui(), 88)
 	save_dismiss_btn.custom_minimum_size.y = 48
 	save_dismiss_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(save_dismiss_btn)
@@ -1108,7 +1110,7 @@ func _confirm(heading: String, text: String, yes_label: String, on_yes: Callable
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	body.add_child(row)
-	var no := _btn("Cancel", func(): _close_bottom(), 0)
+	var no := _btn(Strings.t("ui.cancel"), func(): _close_bottom(), 0)
 	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(no)
 	var yes := _btn(yes_label, func(): _close_bottom(); on_yes.call(), 0)
@@ -1118,14 +1120,14 @@ func _confirm(heading: String, text: String, yes_label: String, on_yes: Callable
 
 func _confirm_clear() -> void:
 	if planner == null or planner.actions.is_empty():
-		_say("The plan is already empty.")
+		_say(Strings.t("ui.the_plan_is_already"))
 		return
-	_confirm("Clear the plan?", "All %d steps are removed. You can bring them back one by one with Redo." % planner.actions.size(), "Clear plan", func():
+	_confirm(Strings.t("ui.clear_the_plan"), Strings.t("ui.all_d_steps_are") % planner.actions.size(), Strings.t("ui.clear_plan"), func():
 		var removed: Array = planner.actions.duplicate(true)
 		planner.clear()
 		removed.reverse()
 		planner.redo_stack = removed   # the cleared steps stay available to Redo, oldest last
-		_say("Plan cleared.")
+		_say(Strings.t("ui.plan_cleared"))
 		_refresh_plan())
 
 # ---------- saving (debounced writes + a banner that cannot be silently hidden) ----------
@@ -1151,12 +1153,12 @@ func _update_save_ui() -> void:
 	var can_retry := false
 	var can_dismiss := false
 	if save_mgr.locked_future:
-		msg = "This save was created by a newer version. Update the game to continue."
+		msg = Strings.t("ui.this_save_was_created")
 	elif not err.is_empty():
-		msg = "NOT SAVED: %s" % err["message"]
+		msg = Strings.t("ui.not_saved_s") % err["message"]
 		can_retry = true
 	elif load_state_seen == "backup" and not recovery_dismissed:
-		msg = "Save recovered from backup. Your latest progress may be missing."
+		msg = Strings.t("ui.save_recovered_from_backup")
 		can_dismiss = true
 	save_banner.visible = msg != ""
 	save_banner_label.text = msg
@@ -1165,9 +1167,9 @@ func _update_save_ui() -> void:
 	save_dismiss_btn.visible = can_dismiss
 	_apply_safe_area.call_deferred()   # the banner's height (it wraps) decides how far the content moves down
 	if title != null:
-		title.status_label.text = "Progress not saved" if not err.is_empty() else ("Saving..." if save_mgr.dirty else "Progress saved")
+		title.status_label.text = Strings.t("ui.progress_not_saved") if not err.is_empty() else ("Saving..." if save_mgr.dirty else Strings.t("ui.progress_saved"))
 	if data_status != null:
-		data_status.text = msg if msg != "" else ("Saving..." if save_mgr.dirty else "Your progress is saved on this device.")
+		data_status.text = msg if msg != "" else ("Saving..." if save_mgr.dirty else Strings.t("ui.your_progress_is_saved"))
 		data_retry.visible = can_retry
 
 # ---------- navigation / lifecycle ----------
@@ -1179,7 +1181,7 @@ func _go_back() -> void:
 		return
 	if sheet_open():
 		if PAGE_PARENT.has(current_page):
-			_show_page(PAGE_PARENT[current_page], "Settings")
+			_show_page(PAGE_PARENT[current_page], Strings.t("ui.settings"))
 			return
 		if current_page == "briefing" and brief_is_screen:
 			brief_is_screen = false
@@ -1190,7 +1192,7 @@ func _go_back() -> void:
 	match mode:
 		Mode.PLAN:
 			brief_is_screen = true   # the briefing is the screen before planning
-			_show_page("briefing", "Briefing")
+			_show_page("briefing", Strings.t("ui.briefing"))
 		Mode.RUN, Mode.RESULT:
 			_edit_plan()
 		Mode.MENU:
@@ -1264,7 +1266,7 @@ func show_title(load_state := "") -> void:
 	for sid in MISSIONS:
 		if save_mgr.stars(sid) > 0 or save_mgr.best_ticks(sid) > 0 or not save_mgr.get_draft(sid).is_empty():
 			progress = true
-	title.set_continue(progress, "CONTINUE")
+	title.set_continue(progress, Strings.t("ui.continue"))
 	title.set_summary("", "v%s" % VERSION_NAME)
 	_update_save_ui()
 
@@ -1295,8 +1297,8 @@ func show_campaign() -> void:
 		if not unlocked:
 			var pi := MISSIONS.find(ids[0]) - 1
 			var pm = _mission_data(MISSIONS[pi]) if pi >= 0 else null
-			req = "Unlock by clearing M%d %s" % [pi + 1, str(pm.data["name"]) if pm != null else ""]
-		chapters.append({"n": ch["n"], "name": ch["name"], "theme": ch["theme"], "done": done, "total": ids.size(), "stars": stars, "stars_total": 3 * ids.size(),
+			req = Strings.t("ui.unlock_by_clearing_m") % [pi + 1, str(pm.data["name"]) if pm != null else ""]
+		chapters.append({"n": ch["n"], "name": Strings.t(ch["name_key"]), "theme": Strings.t(ch["theme_key"]), "done": done, "total": ids.size(), "stars": stars, "stars_total": 3 * ids.size(),
 			"unlocked": unlocked, "requirement": req, "thumb_mission": _mission_data(ids[0])})
 	cases.show_chapters(chapters)
 	cases.set_summary(total, total_max, "")
@@ -1320,13 +1322,13 @@ func show_missions(n: int) -> void:
 		var req := ""
 		if not unlocked and idx > 0:
 			var pm = _mission_data(MISSIONS[idx - 1])
-			req = "Clear M%d %s to unlock" % [idx, str(pm.data["name"]) if pm != null else ""]
+			req = Strings.t("ui.clear_m_d_s") % [idx, str(pm.data["name"]) if pm != null else ""]
 		entries.append({"id": id, "number": idx + 1, "mission": _mission_data(id), "unlocked": unlocked, "stars": save_mgr.stars(id), "best": save_mgr.best_ticks(id),
 			"draft": not draft.is_empty() and not draft.get("actions", []).is_empty(), "selected": id == selected_mission, "requirement": req})
 	var cname := ""
 	for ch in CHAPTERS:
 		if int(ch["n"]) == n:
-			cname = str(ch["name"])
+			cname = Strings.t(ch["name_key"])
 	cases.show_missions({"n": n, "name": cname}, entries)
 	var total := 0
 	for sid in MISSIONS:
@@ -1442,20 +1444,20 @@ func _update_route_chip() -> void:
 		return
 	var p: Dictionary = planner.projection()
 	var col := Style.TEXT_DIM
-	var txt := "Tap the map to plan a route."
+	var txt := Strings.t("ui.tap_the_map_to")
 	match p["status"]:
 		"clear":
-			txt = "OK  Unseen so far"
+			txt = Strings.t("ui.ok_unseen_so_far")
 			col = Style.GREEN
 		"seen":
-			txt = "!  Spotted at tick %d by %s (not caught yet)" % [p["tick"], p["who"]]
+			txt = Strings.t("ui.spotted_at_tick_d") % [p["tick"], p["who"]]
 			col = Style.WARN
 		"caught":
-			txt = "X  Caught at tick %d by %s" % [p["tick"], p["who"]]
+			txt = Strings.t("ui.x_caught_at_tick") % [p["tick"], p["who"]]
 			col = Color("ff8a90")
 			board.danger_cell = p["cell"]
 		"done":
-			txt = "OK  Complete: %d ticks, %d of 3 stars (par %d)" % [p["steps"], p["stars"], p["par"]]
+			txt = Strings.t("ui.ok_complete_d_ticks") % [p["steps"], p["stars"], p["par"]]
 			col = Style.GREEN
 	route_chip.text = PlainText.plain(txt)
 	route_chip.add_theme_color_override("font_color", col)
@@ -1510,15 +1512,15 @@ func _update_tick_chip() -> void:
 	if mission == null or planner == null:
 		tick_chip.text = ""
 	elif mode == Mode.PLAN:
-		tick_chip.text = "Tick %d / %d" % [int(tick_slider.value), maxi(planner.estimate_ticks(), int(mission.data.get("par_ticks", 0)))]
+		tick_chip.text = Strings.t("ui.tick_d_d") % [int(tick_slider.value), maxi(planner.estimate_ticks(), int(mission.data.get("par_ticks", 0)))]
 	else:
-		tick_chip.text = "Tick %d / %d" % [int(run_tick), maxi(result.get("trace", []).size() - 1, 0)]
+		tick_chip.text = Strings.t("ui.tick_d_d") % [int(run_tick), maxi(result.get("trace", []).size() - 1, 0)]
 
 func load_mission(id: String, skip_brief := false) -> void:
 	var loaded = Mission.load_file("res://missions/%s.json" % id)
 	if loaded == null:
 		show_title()
-		_say("That mission could not be loaded (%s)." % (Mission.last_errors[0]["message"] if not Mission.last_errors.is_empty() else "invalid data"))
+		_say(Strings.t("ui.that_mission_could_not") % (Mission.last_errors[0]["message"] if not Mission.last_errors.is_empty() else Strings.t("ui.invalid_data")))
 		return
 	mission = loaded
 	selected_mission = id
@@ -1535,7 +1537,7 @@ func load_mission(id: String, skip_brief := false) -> void:
 	Style.fade_in(game)
 	board.set_mission(mission)   # also resets zoom/pan
 	board.threshold = mission.suspicion_threshold
-	title_label.text = "M%d  %s" % [MISSIONS.find(id) + 1, mission.data["name"]]
+	title_label.text = Strings.t("ui.mission_heading", {"n": MISSIONS.find(id) + 1, "name": mission.data["name"]})
 	brief_tab = "briefing"
 	hint_level = 0
 	fails_in_row = 0
@@ -1545,10 +1547,10 @@ func load_mission(id: String, skip_brief := false) -> void:
 	_edit_plan()
 	brief_is_screen = false
 	if restored:   # an unfinished plan resumes straight into planning
-		_say("Restored your unfinished plan.")
+		_say(Strings.t("ui.restored_your_unfinished_plan"))
 	else:
 		brief_is_screen = true
-		_show_page("briefing", "Briefing")
+		_show_page("briefing", Strings.t("ui.briefing"))
 
 func _edit_plan() -> void:
 	mode = Mode.PLAN
@@ -1595,11 +1597,11 @@ func _fill_briefing_page() -> void:
 		brief_info.remove_child(c)
 		c.queue_free()
 	brief_info.add_child(_info_row("brief", "Learning:", str(mission.data.get("learning_outcome", ""))))
-	brief_info.add_child(_info_row("gem", "Objective:", "Take the target and exit."))
-	brief_info.add_child(_info_row("wait", "Par time:", "%d ticks" % int(mission.data.get("par_ticks", 0))))
+	brief_info.add_child(_info_row("gem", "Objective:", Strings.t("ui.take_the_target_and")))
+	brief_info.add_child(_info_row("wait", Strings.t("ui.par_time"), "%d ticks" % int(mission.data.get("par_ticks", 0))))
 	var eq := "none"
 	if mission.noisemakers > 0:
-		eq = "Noisemaker x%d" % mission.noisemakers
+		eq = Strings.t("ui.noisemaker_x_d") % mission.noisemakers
 	brief_info.add_child(_info_row("noise", "Equipment:", eq))
 	_fill_star_rules(int(mission.data.get("par_ticks", 0)))
 	hint_btn.visible = str(mission.data.get("hint", "")) != "" and hint_level < hint_tiers(str(mission.data.get("hint", ""))).size()
@@ -1607,14 +1609,14 @@ func _fill_briefing_page() -> void:
 	_refresh_intel()
 	_fill_intel_status()
 	_fill_mission_challenges()
-	brief_cta.text = "PLAN HEIST" if brief_is_screen else "BACK TO PLAN"
+	brief_cta.text = Strings.t("ui.plan_heist") if brief_is_screen else Strings.t("ui.back_to_plan")
 	_set_brief_tab(brief_tab)
 
 func _fill_star_rules(par: int) -> void:
 	for c in star_rules.get_children():
 		star_rules.remove_child(c)
 		c.queue_free()
-	for r in [["Extract with the target", 1], ["Never be seen", 2], ["Unseen in %d ticks or fewer" % par, 3]]:
+	for r in [[Strings.t("ui.extract_with_the_target"), 1], [Strings.t("ui.never_be_seen"), 2], [Strings.t("ui.unseen_in_d_ticks") % par, 3]]:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var v := VBoxContainer.new()
@@ -1645,16 +1647,16 @@ func _fill_intel_status() -> void:
 			any = true
 			var wid := str(w["id"])
 			var known: bool = planner.is_known(wid)
-			var state := "Known"
+			var state := Strings.t("ui.known")
 			var icon := "eye"
 			if not known:
-				state = "Unknown: spend intel to learn it"
+				state = Strings.t("ui.unknown_spend_intel_to")
 				icon = "help"
 			elif _revealed_target(wid):
-				state = "Revealed with intel"
-			intel_status.add_child(_info_row(icon, ("Guard %s:" if key == "guards" else "Camera %s:") % wid, state))
+				state = Strings.t("ui.revealed_with_intel")
+			intel_status.add_child(_info_row(icon, (Strings.t("ui.guard_s") if key == "guards" else Strings.t("ui.camera_s")) % wid, state))
 	if not any:
-		intel_status.add_child(_label("This mission has no guards or cameras."))
+		intel_status.add_child(_label(Strings.t("ui.this_mission_has_no")))
 
 func _revealed_target(wid: String) -> bool:
 	for it in planner.intel_items():
@@ -1669,7 +1671,7 @@ func _fill_mission_challenges() -> void:
 	var done: Array = save_mgr.challenges_done(mission.id)
 	var list: Array = mission.data.get("challenges", [])
 	if list.is_empty():
-		challenge_list.add_child(_label("This mission has no optional challenges."))
+		challenge_list.add_child(_label(Strings.t("ui.this_mission_has_no2")))
 	for c in list:
 		challenge_list.add_child(_challenge_row(c, done.has(str(c["id"]))))
 
@@ -1684,7 +1686,7 @@ func _challenge_row(c: Dictionary, completed: bool) -> PanelContainer:
 	Style.display(n, 16)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(n)
-	var st := _label("COMPLETED" if completed else "NOT YET")
+	var st := _label(Strings.t("ui.completed") if completed else Strings.t("ui.not_yet"))
 	st.add_theme_font_size_override("font_size", 13)
 	st.add_theme_color_override("font_color", Style.GREEN if completed else Style.TEXT_DIM)
 	h.add_child(st)
@@ -1729,7 +1731,7 @@ func _fill_challenges_page() -> void:
 			Style.display(nm, 16)
 			nm.clip_text = true
 			tv.add_child(nm)
-			var ms := _label("M%d  %s" % [MISSIONS.find(id) + 1, m.data["name"]])
+			var ms := _label(Strings.t("ui.mission_heading", {"n": MISSIONS.find(id) + 1, "name": m.data["name"]}))
 			ms.add_theme_font_size_override("font_size", 13)
 			ms.add_theme_color_override("font_color", Style.TEXT_DIM)
 			tv.add_child(ms)
@@ -1741,17 +1743,17 @@ func _fill_challenges_page() -> void:
 			var foot := HBoxContainer.new()
 			v.add_child(foot)
 			var is_done: bool = done.has(str(c["id"]))
-			var state := _label("COMPLETED" if is_done else ("NOT YET" if unlocked else "LOCKED"))
+			var state := _label(Strings.t("ui.completed") if is_done else (Strings.t("ui.not_yet") if unlocked else Strings.t("ui.locked")))
 			state.add_theme_font_size_override("font_size", 13)
 			state.add_theme_color_override("font_color", Style.GREEN if is_done else Style.TEXT_DIM)
 			state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			foot.add_child(state)
 			if unlocked:
 				var mid: String = id
-				foot.add_child(_cbtn("PLAY", "play", func(): _close_sheet(); load_mission(mid), 0, true))
+				foot.add_child(_cbtn(Strings.t("ui.play"), "play", func(): _close_sheet(); load_mission(mid), 0, true))
 			box.add_child(card)
 	if not any:
-		box.add_child(_label("No challenges yet."))
+		box.add_child(_label(Strings.t("ui.no_challenges_yet")))
 
 # ---------- hints ----------
 static func hint_tiers(full: String) -> Array:
@@ -1766,9 +1768,9 @@ func _reveal_hint() -> void:
 		return
 	var tiers := hint_tiers(str(mission.data.get("hint", "")))
 	hint_level = mini(hint_level + 1, tiers.size())
-	hint_label.text = "Hint %d/%d: %s" % [hint_level, tiers.size(), tiers[hint_level - 1]]
+	hint_label.text = Strings.t("ui.hint_d_d_s") % [hint_level, tiers.size(), tiers[hint_level - 1]]
 	hint_label.visible = true
-	hint_btn.text = "Show more of the hint"
+	hint_btn.text = Strings.t("ui.show_more_of_the")
 	hint_btn.visible = hint_level < tiers.size()
 
 # ---------- planning: dock, actions, undo/redo ----------
@@ -1776,15 +1778,15 @@ func _rebuild_dock() -> void:
 	for c in dock_main.get_children():
 		dock_main.remove_child(c)
 		c.queue_free()
-	move_btn = _tool("MOVE", "move", func(): pending_throw = false; _say("Tap a floor cell to add a move."); _rebuild_dock(), not pending_throw)
+	move_btn = _tool(Strings.t("ui.move"), "move", func(): pending_throw = false; _say(Strings.t("ui.tap_a_floor_cell")); _rebuild_dock(), not pending_throw)
 	dock_main.add_child(move_btn)
-	wait_btn = _tool("WAIT", "wait", func(): _wait_sheet())
+	wait_btn = _tool(Strings.t("ui.wait"), "wait", func(): _wait_sheet())
 	dock_main.add_child(wait_btn)
 	noise_btn = null
 	if mission != null and mission.noisemakers > 0:
-		noise_btn = _tool("NOISE", "noise", func(): _begin_throw(), pending_throw)
+		noise_btn = _tool(Strings.t("ui.noise2"), "noise", func(): _begin_throw(), pending_throw)
 		dock_main.add_child(noise_btn)
-	more_btn = _tool("MORE", "more", func(): _more_sheet())
+	more_btn = _tool(Strings.t("ui.more"), "more", func(): _more_sheet())
 	dock_main.add_child(more_btn)
 	_refresh_dock_ctx()
 
@@ -1806,7 +1808,7 @@ func _refresh_dock_ctx() -> void:
 	dock_ctx.visible = dock_ctx.get_child_count() > 0
 
 func _wait_sheet() -> void:
-	var body := _open_bottom("Wait how many ticks?")
+	var body := _open_bottom(Strings.t("ui.wait_how_many_ticks"))
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
@@ -1818,18 +1820,18 @@ func _wait_sheet() -> void:
 		row.add_child(b)
 
 func _more_sheet() -> void:
-	var body := _open_bottom("More")
+	var body := _open_bottom(Strings.t("ui.more2"))
 	if mission != null and not mission.data.get("intel", {}).get("items", []).is_empty():
-		body.add_child(_cbtn("Intel", "eye", func(): _close_bottom(); brief_tab = "intel"; brief_is_screen = false; _show_page("briefing", "Briefing"), 0))
-	body.add_child(_cbtn("Legend", "help", func(): _close_bottom(); _show_page("legend", "Legend"), 0))
-	body.add_child(_cbtn("How to play", "info", func(): _close_bottom(); _show_page("help", "How to play"), 0))
-	body.add_child(_cbtn("Reset map view", "fit", func(): _close_bottom(); board.reset_view(), 0))
+		body.add_child(_cbtn(Strings.t("ui.intel2"), "eye", func(): _close_bottom(); brief_tab = "intel"; brief_is_screen = false; _show_page("briefing", Strings.t("ui.briefing")), 0))
+	body.add_child(_cbtn(Strings.t("ui.legend"), "help", func(): _close_bottom(); _show_page("legend", Strings.t("ui.legend")), 0))
+	body.add_child(_cbtn(Strings.t("ui.how_to_play"), "info", func(): _close_bottom(); _show_page("help", Strings.t("ui.how_to_play")), 0))
+	body.add_child(_cbtn(Strings.t("ui.reset_map_view"), "fit", func(): _close_bottom(); board.reset_view(), 0))
 
 func _do_undo() -> void:
 	if mode != Mode.PLAN or planner == null:
 		return
 	if not planner.can_undo():
-		_say("Nothing to undo.")
+		_say(Strings.t("ui.nothing_to_undo"))
 		return
 	planner.undo()
 	_say("")
@@ -1846,7 +1848,7 @@ func _investigate() -> void:
 	if mode != Mode.PLAN or intel_pick.item_count == 0:
 		return
 	var err: String = planner.try_reveal(str(intel_pick.get_item_metadata(intel_pick.selected)))
-	_say(err if err != "" else "Intelligence gathered. Scrub the timeline to see it.")
+	_say(err if err != "" else Strings.t("ui.intelligence_gathered_scrub_the"))
 	_refresh_intel()
 	_fill_intel_status()
 	_refresh_preview()
@@ -1859,17 +1861,17 @@ func _refresh_intel() -> void:
 	intel_row.visible = planner.has_intel()
 	if not planner.has_intel():
 		return
-	intel_label.text = "Intelligence points left: %d" % planner.intel_left
+	intel_label.text = Strings.t("ui.intelligence_points_left_d") % planner.intel_left
 	intel_pick.clear()
 	for it in planner.intel_items():
-		var tag := " (done)" if planner.revealed.has(it["id"]) else " (%d pt)" % it["cost"]
-		intel_pick.add_item(it["label"] + tag)
+		var done: bool = planner.revealed.has(it["id"])
+		intel_pick.add_item(Strings.t("ui.intel_item_done", {"label": it["label"]}) if done else Strings.t("ui.intel_item_cost", {"label": it["label"], "cost": it["cost"]}))
 		intel_pick.set_item_metadata(intel_pick.item_count - 1, it["id"])
 
 func _begin_throw() -> void:
 	pending_throw = true
 	_rebuild_dock()
-	_say("Tap a floor cell within %d tiles of where you will be standing." % mission.throw_range)
+	_say(Strings.t("ui.tap_a_floor_cell2") % mission.throw_range)
 
 func _add(a: Dictionary) -> void:
 	if mode != Mode.PLAN or modal_open():
@@ -1902,7 +1904,7 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 
 func _remove_selected() -> void:
 	if selected_action < 0:
-		_say("Select a step first.")
+		_say(Strings.t("ui.select_a_step_first"))
 		return
 	_say(planner.try_remove(selected_action))
 	selected_action = -1
@@ -1924,27 +1926,27 @@ func _refresh_steps() -> void:
 		var b := Button.new()
 		b.theme_type_variation = "CardSel" if i == selected_action else "Card"
 		b.custom_minimum_size = Vector2(0, 52)
-		b.text = "T%d   %s" % [int(starts[i]), Planner.describe(a)]
+		b.text = Strings.t("ui.tick_row", {"tick": int(starts[i]), "text": Planner.describe(a)})
 		b.icon = Art.icon(ACTION_ICONS.get(str(a.get("type", "")), "move"), 22, Style.CYAN)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var idx: int = i
 		b.pressed.connect(func(): selected_action = idx if selected_action != idx else -1; _refresh_steps())
 		plan_list.add_child(b)
 	if planner.actions.is_empty():
-		var e := _label("No steps yet. Tap the map to add a move.")
+		var e := _label(Strings.t("ui.no_steps_yet_tap"))
 		e.add_theme_color_override("font_color", Style.TEXT_DIM)
 		plan_list.add_child(e)
 	var proj: Dictionary = planner.projection()
 	if proj.get("status", "") == "invalid":
-		var bad := _label("This plan contains a step that is no longer legal. Remove the first step that fails.")
+		var bad := _label(Strings.t("ui.this_plan_contains_a"))
 		bad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bad.custom_minimum_size = Vector2(100, 0)
 		bad.add_theme_color_override("font_color", Style.WARN)
 		plan_list.add_child(bad)
-	plan_est.text = "Est. time: %d ticks   |   Par: %d ticks" % [planner.estimate_ticks(), int(mission.data.get("par_ticks", 0))]
+	plan_est.text = Strings.t("ui.est_time_d_ticks") % [planner.estimate_ticks(), int(mission.data.get("par_ticks", 0))]
 
 func _refresh_plan() -> void:
-	actions_btn.text = "Actions (%d)" % planner.actions.size()
+	actions_btn.text = Strings.t("ui.actions_d") % planner.actions.size()
 	var rt: Dictionary = planner.route()   # the real walk (paths), not straight lines between tapped cells
 	board.plan_cells = rt["cells"]
 	board.plan_nodes = rt["nodes"]
@@ -2047,7 +2049,7 @@ func seek(t: float, audible: bool, smooth := false) -> void:
 	var last := float(result["trace"].size() - 1)
 	run_tick = clampf(t, 0.0, last)
 	var i := int(run_tick)
-	run_label.text = "Tick %d / %d" % [i, int(last)]
+	run_label.text = Strings.t("ui.tick_d_d") % [i, int(last)]
 	_seek_guard = true
 	seek_slider.value = i
 	_seek_guard = false
@@ -2128,7 +2130,7 @@ func _refresh_event_log() -> void:
 		if chip != null:
 			chip.theme_type_variation = "TabOn" if k == log_filter else "Tab"
 	if result.is_empty():
-		var l := _label("Run a plan to see its events here.")
+		var l := _label(Strings.t("ui.run_a_plan_to"))
 		l.add_theme_color_override("font_color", Style.TEXT_DIM)
 		event_list.add_child(l)
 		return
@@ -2140,7 +2142,7 @@ func _refresh_event_log() -> void:
 			continue
 		shown += 1
 		var who: String = str(e.get("guard", e.get("camera", "")))
-		var txt := PlainText.plain("T%d   %s %s" % [int(e["tick"]), str(e["type"]).replace("_", " "), who])
+		var txt := PlainText.plain(Strings.t("ui.log_row", {"tick": int(e["tick"]), "what": _event_word(str(e["type"])), "who": who}))
 		if e.has("player_pos"):
 			txt += "   (%d, %d)" % [e["player_pos"].x, e["player_pos"].y]
 		var sev := "!  " if str(e["type"]) in ["detected", "contact"] else ""
@@ -2156,9 +2158,13 @@ func _refresh_event_log() -> void:
 		b.pressed.connect(func(): _jump_to_event(tick))
 		event_list.add_child(b)
 	if shown == 0:
-		var l2 := _label("No events in this category.")
+		var l2 := _label(Strings.t("ui.no_events_in_this"))
 		l2.add_theme_color_override("font_color", Style.TEXT_DIM)
 		event_list.add_child(l2)
+
+## Player-facing word for an event type (catalog key event.<type>; unknown types fall back to the type with spaces).
+static func _event_word(type: String) -> String:
+	return Strings.t("event." + type) if Strings.has("event." + type) else type.replace("_", " ")
 
 func _jump_to_event(tick: int) -> void:
 	if result.is_empty():
@@ -2202,8 +2208,8 @@ func _finish() -> void:
 	deb_status_label.add_theme_color_override("font_color", col)
 	var challenges_done: Array = []
 	if ok:
-		deb_status_label.text = "Mission Complete   %d of 3 stars" % int(rating["stars"])
-		deb_status_sub.text = "Tick count %d / par %d" % [int(result["ticks"]), int(rating["par"])]
+		deb_status_label.text = Strings.t("ui.mission_complete_d_of") % int(rating["stars"])
+		deb_status_sub.text = Strings.t("ui.tick_count_d_par") % [int(result["ticks"]), int(rating["par"])]
 		save_mgr.record(mission.id, rating["stars"], result["ticks"])
 		var ev: Dictionary = Challenges.evaluate(mission, planner.actions, result)
 		for k in ev:
@@ -2213,37 +2219,37 @@ func _finish() -> void:
 		save_mgr.clear_draft(mission.id)
 		_save_now()   # a result the player just earned is saved immediately, never debounced
 		fails_in_row = 0
-		_stat_row("wait", "Time: %d / %d ticks" % [int(result["ticks"]), int(rating["par"])])
-		_stat_row("eye", "Seen: %s" % ("No" if rating["unseen"] else "Yes"))
-		_stat_row("list", "Actions: %d" % planner.actions.size())
-		_stat_row("trophy", "Challenges: %d / %d" % [challenges_done.size(), mission.data.get("challenges", []).size()])
-		deb_head.text = "WHAT WORKED"
+		_stat_row("wait", Strings.t("ui.time_d_d_ticks") % [int(result["ticks"]), int(rating["par"])])
+		_stat_row("eye", Strings.t("ui.seen_s") % (Strings.t("ui.no") if rating["unseen"] else Strings.t("ui.yes")))
+		_stat_row("list", Strings.t("ui.actions_d2") % planner.actions.size())
+		_stat_row("trophy", Strings.t("ui.challenges_d_d") % [challenges_done.size(), mission.data.get("challenges", []).size()])
+		deb_head.text = Strings.t("ui.what_worked")
 		var t := ""
-		t += "[b]1 star[/b] extract with the target: earned\n"
-		t += "[b]2 stars[/b] never be seen: %s\n" % ("earned" if rating["unseen"] else "not earned")
-		t += "[b]3 stars[/b] unseen within par (%d ticks): %s\n" % [int(rating["par"]), "earned" if rating["unseen"] and rating["within_par"] else "not earned"]
+		t += Strings.t("ui.1_star_extract_with")
+		t += Strings.t("ui.2_stars_never_be") % (Strings.t("ui.earned") if rating["unseen"] else Strings.t("ui.not_earned"))
+		t += Strings.t("ui.3_stars_unseen_within") % [int(rating["par"]), Strings.t("ui.earned") if rating["unseen"] and rating["within_par"] else Strings.t("ui.not_earned")]
 		for s in d["succeeded"]:
-			t += "[color=#48d66b]+ %s[/color]\n" % PlainText.plain(s)
+			t += Strings.t("ui.s") % PlainText.plain(s)
 		detail.text = t
 		deb_suggest.visible = false
 	else:
-		deb_status_label.text = "Mission Failed"
+		deb_status_label.text = Strings.t("ui.mission_failed")
 		var reason := ""
 		for f in d["failed"]:
 			reason = PlainText.plain(f)
-		deb_status_sub.text = reason if reason != "" else "The plan ended before the mission was complete."
+		deb_status_sub.text = reason if reason != "" else Strings.t("ui.the_plan_ended_before")
 		fails_in_row += 1
-		_stat_row("wait", "Failed at tick %d" % int(result["ticks"]))
-		deb_head.text = "WHAT HAPPENED"
+		_stat_row("wait", Strings.t("ui.failed_at_tick_d") % int(result["ticks"]))
+		deb_head.text = Strings.t("ui.what_happened")
 		var t2 := ""
 		if d["first_mistake"] != "":
-			t2 += "[b]Trigger:[/b] %s\n" % PlainText.plain(d["first_mistake"])
+			t2 += Strings.t("ui.trigger_s") % PlainText.plain(d["first_mistake"])
 		if not d["timeline"].is_empty():
-			t2 += "[b]Timeline:[/b]\n  " + "\n  ".join(d["timeline"].map(func(x): return PlainText.plain(str(x)))) + "\n"
+			t2 += Strings.t("ui.timeline2") + "\n  " + "\n  ".join(d["timeline"].map(func(x): return PlainText.plain(str(x)))) + "\n"
 		for s2 in d["succeeded"]:
-			t2 += "[color=#48d66b]+ %s[/color]\n" % PlainText.plain(s2)
+			t2 += Strings.t("ui.s") % PlainText.plain(s2)
 		if fails_in_row >= 2 and str(mission.data.get("hint", "")) != "":
-			t2 += "[color=#a9bac8]Stuck? Open the briefing and tap \"Show hint\".[/color]"
+			t2 += Strings.t("ui.stuck_open_the_briefing")
 		detail.text = t2
 		deb_suggest.visible = d["suggestion"] != ""
 		deb_suggest_label.text = PlainText.plain(str(d["suggestion"]))
@@ -2265,16 +2271,16 @@ func _finish() -> void:
 		if b != next_btn:   # next_btn is reused between debriefs; the others are rebuilt every time
 			b.queue_free()
 	next_btn.visible = ok and MISSIONS.find(mission.id) < MISSIONS.size() - 1
-	var replay_b := _cbtn("REPLAY", "replay", func(): _close_sheet(); _replay(), 0)
+	var replay_b := _cbtn(Strings.t("ui.replay"), "replay", func(): _close_sheet(); _replay(), 0)
 	replay_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if ok:
 		deb_btns.add_child(replay_b)
 		deb_btns.add_child(next_btn)
 		next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	else:
-		var edit_b := _cbtn("EDIT PLAN", "undo", func(): _close_sheet(); _edit_plan(), 0)
+		var edit_b := _cbtn(Strings.t("ui.edit_plan"), "undo", func(): _close_sheet(); _edit_plan(), 0)
 		edit_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var retry_b := _cbtn("RETRY", "replay", func(): _close_sheet(); _edit_plan(); planner.clear(); _refresh_plan(), 0, true)
+		var retry_b := _cbtn(Strings.t("ui.retry2"), "replay", func(): _close_sheet(); _edit_plan(); planner.clear(); _refresh_plan(), 0, true)
 		retry_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		deb_btns.add_child(edit_b)
 		deb_btns.add_child(retry_b)
@@ -2282,7 +2288,7 @@ func _finish() -> void:
 	play("success" if ok else "fail")
 	if not ok:
 		_vibrate(70)
-	_show_page("debrief", "Debrief")
+	_show_page("debrief", Strings.t("ui.debrief"))
 
 func _replay() -> void:
 	_execute()

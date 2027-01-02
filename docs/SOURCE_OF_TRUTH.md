@@ -18,6 +18,7 @@ Volatile facts have ONE owner. Other documents must link to the owner or be gene
 | Release gates | `RELEASE_READINESS.md`, `docs/RELEASE_CHECKLIST.md` | manual |
 | Scores | `docs/audit/FINAL_READINESS_SCORECARD.md` (self-assessment, not certification) | — |
 | Store copy / privacy | `docs/STORE_LISTING.md`, `docs/PRIVACY_POLICY.md` | manual vs. shipped features |
+| Player-facing text | `assets/i18n/en.json` via `src/app/strings.gd` (mission text: `missions/*.json`; see `docs/LOCALISATION.md`) | `l10n_suite` |
 | Fonts/assets and licences | `ASSETS.md` | manual |
 | Controlling work plan | `docs/MASTER_PLAN.md` | — |
 

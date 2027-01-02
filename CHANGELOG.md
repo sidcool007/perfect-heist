@@ -1,5 +1,10 @@
 # Changelog — Perfect Heist
 
+## 0.11.1 — localisation groundwork, engineering hardening
+- Player-facing text moved to a catalog (`assets/i18n/en.json`, `Strings.t/n`), pseudo-locale layout test, plural handling. English only; see `docs/LOCALISATION.md`.
+- Tutorial wording updated for the portrait dock (it still mentioned a toolbar).
+- Engineering: CI workflow, SDK consistency gate (build script now compile 36 / build-tools 36.0.0), doc/source consistency gate, baseline report, tick-order contract, solver state-key and adversarial tests, save recovery matrix, campaign graph tests, exploit matrix, colour-vision check. 1800+ checks.
+
 ## 0.11.0 — portrait-first UI, 12-mission campaign
 - Portrait UI (393×852 dp baseline) replacing the landscape UI: main menu, chapters, mission list, briefing tabs, planning dock with undo/redo/clear confirmation, Actions list, replay with speed/seek/filters, event log, debriefs, Challenges, Settings categories, persistent save-recovery / future-version / failed-save banners. Spec palette, single sans family (Bebas only for the logo). Removed stamp/confetti animations.
 - Save: structured `{ok, stage, message}` result; documents are validated before any write.

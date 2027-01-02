@@ -473,7 +473,7 @@ func _presentation() -> void:
 		texts.append(n.text)
 	t.check(texts.any(func(x): return x.begins_with("M1")) and texts.any(func(x): return x.length() > 15), "mission card shows its number and the one-line skill (%s)" % [texts])
 	main._show_page("help", "How to play")
-	t.check(main.sheet_open() and main.HELP_TEXT.contains("Pinch") and main.HELP_TEXT.contains("EXECUTE") and main.HELP_TEXT.contains("3 stars") and main.HELP_TEXT.contains("NOISE"), "help sheet explains goal, symbols, guards, stars and zoom")
+	t.check(main.sheet_open() and main.help_text().contains("Pinch") and main.help_text().contains("EXECUTE") and main.help_text().contains("3 stars") and main.help_text().contains("NOISE"), "help sheet explains goal, symbols, guards, stars and zoom")
 	main._close_sheet()
 	# --- smooth playback glides only during continuous play, and never with reduce-motion
 	main.load_mission("m1_gallery")
